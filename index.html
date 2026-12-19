@@ -92,6 +92,12 @@ section.view { padding-top: 20px; }
 .sub p { margin: 0 0 8px; color: var(--muted); font-size: .85rem; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
 label.f { display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: .9rem; min-width: 0; }
+.victim-options { display: grid; gap: 8px; }
+.victim-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 180px); gap: 8px; align-items: stretch; }
+.victim-choice .opt { min-width: 0; }
+.victim-count-wrap { background: var(--bg); border: 1.5px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+.victim-count-wrap[hidden] { display: none; }
+@media (max-width: 480px) { .victim-choice { grid-template-columns: minmax(0, 1fr) 105px; gap: 5px; } .victim-count-wrap { padding: 5px; font-size: .8rem; } }
 input[type=text], input[type=number], select, textarea, .f input {
   font: inherit; font-family: var(--font-num); color: var(--ink); background: var(--bg);
   border: 1.5px solid var(--line); border-radius: 6px; padding: 9px 11px; width: 100%; min-width: 0;
@@ -205,11 +211,11 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       </div>
 
       <div class="step">
-        <h2><span class="tag">ደረጃ 3</span> የተጎጂዎች ምድብ ክፍፍል <span class="hint">አንድ ይምረጡ (ሠንጠረዥ 2)</span></h2>
-        <div class="opts" id="victimOpts"></div>
+        <h2><span class="tag">ደረጃ 3</span> የተጎጂዎች ምድብ ክፍፍል <span class="hint">ከአንድ በላይ ይምረጡ እና ለእያንዳንዱ የተጎጂዎችን ብዛት ያስገቡ (ሠንጠረዥ 2)</span></h2>
+        <div class="victim-options" id="victimOpts"></div>
         <div class="sub" id="childSub" hidden>
-          <p>ሕፃናት ከተመረጡ ጾታውን ይምረጡ</p>
-          <div class="opts" id="childOpts"></div>
+          <p>ሕፃናት ከተመረጡ አንድ ወይም ሁለቱንም ጾታዎች ይምረጡ እና ብዛቱን ያስገቡ</p>
+          <div class="victim-options" id="childOpts"></div>
         </div>
       </div>
 
@@ -483,10 +489,25 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var offenseName = function (id) { var o = OFFENSES.filter(function (x) { return x.id === id; })[0]; return o ? o.n + ". " + o.t : "—"; };
-  var victimKey = function (r) { return r.victim === "child" ? "child_" + r.childSex : r.victim; };
+  function victimCountsForRecord(r) {
+    if (r.victimCounts && typeof r.victimCounts === "object") return r.victimCounts;
+    var legacy = {};
+    if (r.victim === "child" && r.childSex) legacy["child_" + r.childSex] = 1;
+    else if (r.victim) legacy[r.victim] = 1;
+    return legacy;
+  }
+  function victimSelectionsForRecord(r) {
+    var counts = victimCountsForRecord(r);
+    return r.victims || (r.victim ? [r.victim] : Object.keys(counts).some(function (k) { return k.indexOf("child_") === 0; }) ? ["child"] : Object.keys(counts));
+  }
+  function childSelectionsForRecord(r) {
+    var counts = victimCountsForRecord(r);
+    return r.childSexes || (r.childSex ? [r.childSex] : Object.keys(counts).filter(function (k) { return k.indexOf("child_") === 0; }).map(function (k) { return k.slice(6); }));
+  }
   var victimName = function (r) {
-    if (r.victim === "child") return "ሕፃናት · " + (r.childSex === "male" ? "ወንድ" : "ሴት");
-    var v = VICTIMS.filter(function (x) { return x.id === r.victim; })[0]; return v ? v.t : "—";
+    var counts = victimCountsForRecord(r);
+    var names = VCOLS.filter(function (v) { return counts[v.k] != null; }).map(function (v) { return v.t + " (" + counts[v.k] + ")"; });
+    return names.length ? names.join("፤ ") : "—";
   };
   var decName = function (id) { var d = DECISIONS.filter(function (x) { return x.id === id; })[0]; return d ? d.t : id; };
 
@@ -538,10 +559,13 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   function optHtml(type, name, o, extra) {
     return '<label class="opt"><input type="' + type + '" name="' + name + '" value="' + o.id + '"><span><b>' + esc(o.n) + '</b><em style="font-style:normal">' + esc(o.t) + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</em></span></label>';
   }
+  function victimOptHtml(name, o, countId) {
+    return '<div class="victim-choice">' + optHtml("checkbox", name, o) + '<label class="f victim-count-wrap" id="' + countId + 'Wrap" hidden>ብዛት<input type="number" id="' + countId + '" min="1" step="1" inputmode="numeric" placeholder="1" disabled></label></div>';
+  }
   function buildForm() {
     $("offenseOpts").innerHTML = OFFENSES.map(function (o) { return optHtml("radio", "offense", o); }).join("");
-    $("victimOpts").innerHTML = VICTIMS.map(function (o) { return optHtml("radio", "victim", o); }).join("");
-    $("childOpts").innerHTML = CHILD.map(function (o) { return optHtml("radio", "childSex", o); }).join("");
+    $("victimOpts").innerHTML = VICTIMS.map(function (o) { return victimOptHtml("victim", o, "victimCount_" + o.id); }).join("");
+    $("childOpts").innerHTML = CHILD.map(function (o) { return victimOptHtml("childSex", o, "childCount_" + o.id); }).join("");
     $("decisionOpts").innerHTML = DECISIONS.map(function (o) { return optHtml("checkbox", "decision", o); }).join("");
     buildCourt();
     $("platformOpts").innerHTML = PLATFORMS.map(function (o) { return optHtml("checkbox", "platform", o); }).join("");
@@ -555,7 +579,21 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   var radioVal = function (name) { var e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : ""; };
   var checkedVals = function (name) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function (e) { return e.value; }); };
   function syncSubs() {
-    $("childSub").hidden = radioVal("victim") !== "child";
+    var selectedVictims = checkedVals("victim"), selectedChildren = checkedVals("childSex");
+    var childSelected = selectedVictims.indexOf("child") >= 0;
+    if (!childSelected && selectedChildren.length) {
+      CHILD.forEach(function (o) { var checkbox = document.querySelector('input[name="childSex"][value="' + o.id + '"]'); checkbox.checked = false; $("childCount_" + o.id).value = ""; });
+      selectedChildren = [];
+    }
+    $("childSub").hidden = !childSelected;
+    VICTIMS.forEach(function (o) {
+      var selected = selectedVictims.indexOf(o.id) >= 0, field = $("victimCount_" + o.id);
+      $("victimCount_" + o.id + "Wrap").hidden = !selected; field.disabled = !selected;
+    });
+    CHILD.forEach(function (o) {
+      var selected = selectedChildren.indexOf(o.id) >= 0, field = $("childCount_" + o.id);
+      $("childCount_" + o.id + "Wrap").hidden = !selected; field.disabled = !selected;
+    });
     $("platformSub").hidden = false; $("platOtherWrap").hidden = checkedVals("platform").indexOf("other") < 0;
     $("verdictSub").hidden = checkedVals("decision").indexOf("charge") < 0;
     var stg = checkedVals("stage"); $("hearingBox").hidden = stg.indexOf("hearing") < 0; $("courtBox").hidden = stg.indexOf("court") < 0;
@@ -568,12 +606,23 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     $("entryHost").appendChild($("formWrap")); $("pickerBox").hidden = false; $("cancelEditBtn").hidden = true;
   }
   function setRadio(name, v) { var e = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (e) e.checked = true; }
+  function setChecked(name, v) { var e = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (e) e.checked = true; }
   function loadForRecord(r) {
     resetForm(); editingId = r.id;
     setRadio("offense", r.offense);
     (r.platforms || []).forEach(function (v) { var e = document.querySelector('input[name="platform"][value="' + v + '"]'); if (e) e.checked = true; });
     $("platOther").value = r.platformOther || ""; $("year").value = r.year || ""; $("cr").value = r.cr || ""; $("pp").value = r.pp || "";
-    setRadio("victim", r.victim); if (r.childSex) setRadio("childSex", r.childSex);
+    var victimCounts = victimCountsForRecord(r);
+    victimSelectionsForRecord(r).forEach(function (id) { setChecked("victim", id); });
+    VICTIMS.forEach(function (o) {
+      if (o.id === "child") return;
+      if (Object.prototype.hasOwnProperty.call(victimCounts, o.id)) $("victimCount_" + o.id).value = victimCounts[o.id] == null ? "" : victimCounts[o.id];
+    });
+    CHILD.forEach(function (o) {
+      var key = "child_" + o.id;
+      if (childSelectionsForRecord(r).indexOf(o.id) >= 0) setChecked("childSex", o.id);
+      if (Object.prototype.hasOwnProperty.call(victimCounts, key)) $("childCount_" + o.id).value = victimCounts[key] == null ? "" : victimCounts[key];
+    });
     $("defendants").value = r.defendants == null ? "" : r.defendants;
     (r.decisions || []).forEach(function (d) { var e = document.querySelector('input[name="decision"][value="' + d + '"]'); if (e) e.checked = true; });
     $("convicted").value = r.convicted || 0; $("acquitted").value = r.acquitted || 0;
@@ -589,8 +638,31 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     showView("edit"); window.scrollTo(0, 0);
   }
   var toInt = function (v) { var n = parseInt(v, 10); return isNaN(n) ? NaN : n; };
+  function readVictimCounts() {
+    var counts = {};
+    checkedVals("victim").forEach(function (id) {
+      if (id === "child") return;
+      counts[id] = Number($("victimCount_" + id).value);
+    });
+    if (checkedVals("victim").indexOf("child") >= 0) {
+      checkedVals("childSex").forEach(function (id) { counts["child_" + id] = Number($("childCount_" + id).value); });
+    }
+    return counts;
+  }
+  function victimCountsOk(counts) {
+    var keys = Object.keys(counts);
+    return keys.length > 0 && keys.every(function (key) { return Number.isInteger(counts[key]) && counts[key] >= 1; });
+  }
+  function victimRecordOk(r) {
+    var selections = victimSelectionsForRecord(r), children = childSelectionsForRecord(r), counts = victimCountsForRecord(r);
+    if (!selections.length || (selections.indexOf("child") >= 0 && !children.length) || !victimCountsOk(counts)) return false;
+    return selections.every(function (id) {
+      if (id === "child") return children.every(function (sex) { return Number.isInteger(counts["child_" + sex]) && counts["child_" + sex] >= 1; });
+      return Number.isInteger(counts[id]) && counts[id] >= 1;
+    });
+  }
   function isIncomplete(r) {
-    return !r.offense || !r.year || !r.victim || (r.victim === "child" && !r.childSex) || r.defendants == null || r.defendants === "" || !(r.decisions || []).length || ((r.decisions || []).indexOf("charge") >= 0 && !chargeStageOk(r));
+    return !r.offense || !r.year || !victimRecordOk(r) || r.defendants == null || r.defendants === "" || !(r.decisions || []).length || ((r.decisions || []).indexOf("charge") >= 0 && !chargeStageOk(r));
   }
   function stateOk(fs, r) { return !fs || (fs === "inc" ? isIncomplete(r) : !isIncomplete(r)); }
   function isFinal(r) { return r.status === "final" || (r.status == null && !isIncomplete(r)); }
@@ -605,7 +677,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   function onSubmit(ev) { ev.preventDefault(); saveRecord(true); }
   function saveRecord(asFinal) {
     var offense = radioVal("offense"), year = toInt($("year").value), cr = $("cr").value.trim(), pp = $("pp").value.trim();
-    var victim = radioVal("victim"), childSex = radioVal("childSex"), defendants = toInt($("defendants").value);
+    var victimCounts = readVictimCounts(), victimSelected = checkedVals("victim"), childSelected = checkedVals("childSex"), defendants = toInt($("defendants").value);
     var decisions = checkedVals("decision");
     var charge = decisions.indexOf("charge") >= 0;
     var convicted = charge ? (toInt($("convicted").value) || 0) : 0, acquitted = charge ? (toInt($("acquitted").value) || 0) : 0;
@@ -619,8 +691,9 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     else if (!offense) err = "ደረጃ 1፡ የወንጀል ዓይነት ይምረጡ።";
     else if (!year) err = "ደረጃ 2፡ ዓመተ ምሕረት ይምረጡ።";
     else if (!cr && !pp) err = "ደረጃ 2፡ CR ቁጥር ወይም PP ቁጥር ያስገቡ።";
-    else if (!victim) err = "ደረጃ 3፡ የተጎጂዎች ምድብ ይምረጡ።";
-    else if (victim === "child" && !childSex) err = "ደረጃ 3፡ የሕፃናት ጾታ (ወንድ ወይም ሴት) ይምረጡ።";
+    else if (!victimSelected.length) err = "ደረጃ 3፡ ቢያንስ አንድ የተጎጂዎች ምድብ ይምረጡ።";
+    else if (victimSelected.indexOf("child") >= 0 && !childSelected.length) err = "ደረጃ 3፡ ለሕፃናት ቢያንስ አንድ ጾታ ይምረጡ።";
+    else if (!victimCountsOk(victimCounts)) err = "ደረጃ 3፡ ለእያንዳንዱ የተመረጠ የተጎጂ ምድብ ከ0 በላይ የሆነ ሙሉ ቁጥር ያስገቡ።";
     else if (isNaN(defendants) || defendants < 0) err = "ደረጃ 4፡ የተከሳሾች ብዛት ያስገቡ (0 ወይም ከዚያ በላይ)።";
     else if (!decisions.length) err = "ደረጃ 5፡ ቢያንስ አንድ ውሳኔ ይምረጡ።";
     else if (charge && (convicted < 0 || acquitted < 0)) err = "ደረጃ 5፡ ቁጥሮች አሉታዊ መሆን አይችሉም።";
@@ -633,7 +706,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var id = editingId || ("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
     var prev = records.filter(function (r) { return r.id === editingId; })[0];
     var data = {
-      offense: offense, year: year || "", cr: cr, pp: pp, victim: victim, childSex: victim === "child" ? childSex : "",
+      offense: offense, year: year || "", cr: cr, pp: pp, victims: victimSelected, childSexes: childSelected, victimCounts: victimCounts,
       defendants: isNaN(defendants) ? null : defendants, decisions: decisions, convicted: convicted, acquitted: acquitted,
       platforms: plats, platformOther: platOther,
       stages: st.stages, hearing: st.hearing, court: st.court,
@@ -667,7 +740,8 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     records.forEach(function (r) {
       if (!isFinal(r) || YEARS.indexOf(r.year) < 0) return;
       if (t1[r.offense]) t1[r.offense][r.year]++;
-      var vk = victimKey(r); if (t2[r.year][vk] != null) t2[r.year][vk]++;
+      var victimCounts = victimCountsForRecord(r);
+      Object.keys(victimCounts).forEach(function (vk) { if (t2[r.year][vk] != null) t2[r.year][vk] += Number(victimCounts[vk]) || 0; });
       var x = t4[r.year]; x.files++; x.defendants += r.defendants || 0;
       var d = r.decisions || [];
       if (d.indexOf("charge") >= 0) { x.convicted += r.convicted || 0; x.acquitted += r.acquitted || 0; }
@@ -883,7 +957,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       var r = a.add[i++], now = new Date().toISOString();
       $("xlMsg").hidden = false; $("xlMsg").className = "msg ok"; $("xlMsg").textContent = "እየገባ ነው… " + i + " / " + total;
       store.save("x" + stamp + i + Math.random().toString(36).slice(2, 5), {
-        offense: "", year: r.year, cr: r.cr, pp: r.pp, victim: "", childSex: "", defendants: null, decisions: [], convicted: 0, acquitted: 0,
+        offense: "", year: r.year, cr: r.cr, pp: r.pp, victims: [], childSexes: [], victimCounts: {}, defendants: null, decisions: [], convicted: 0, acquitted: 0,
         source: "excel", status: "draft", xOffense: r.xOffense || "", xDecision: r.xDecision || "", xOther: r.xOther || "", createdAt: now, updatedAt: now
       }).catch(function () { fail++; }).then(next);
     })();
