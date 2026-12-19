@@ -1003,8 +1003,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   $("exportMainBtn").addEventListener("click", onExportMainClick);
   document.querySelector("nav.tabs").addEventListener("click", function (e) { var b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
 
-  store = makeLocalStore();
-  store.subscribe(onData);
+  setSync(true, "በመጫን ላይ…");
 
   (async function () {
     try {
@@ -1013,8 +1012,16 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
         var shared = makeDbStore(db), timer = setTimeout(function () { setSync(false, "ዳታቤዙን ማግኘት አልተቻለም፣ እየሞከረ ነው…"); }, 10000);
         store = shared;
         shared.subscribe(function (l, fc) { if (!fc) clearTimeout(timer); onData(l, fc); }, function () { clearTimeout(timer); setSync(false, "ዳታቤዙ አልተገናኘም"); });
+      } else {
+        store = makeLocalStore();
+        store.subscribe(onData);
+        setSync(false, "ዳታቤዙን ማግኘት አልተቻለም");
       }
-    } catch (e) {}
+    } catch (e) {
+      store = makeLocalStore();
+      store.subscribe(onData);
+      setSync(false, "ዳታቤዙን ማግኘት አልተቻለም");
+    }
     try {
       downloads = window.claude && await window.claude.use("downloads");
       if (downloads && window.XLSX) $("exportBtn").hidden = false;
