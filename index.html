@@ -4,6 +4,8 @@
 <meta name="claude:search" content="Amharic data-entry register for social media and cyber crime case files, 2012-2019 Ethiopian calendar. Pick an offense category, enter CR and PP numbers, victim category, number of defendants and decisions, then see yearly summary tables and export to Excel. Case register, prosecution statistics tool. Imports several Excel or CSV files at once (all sheets), removes duplicate CR and PP numbers and adds them as drafts.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
 /* Layout: sticky tab bar over three views (entry form as numbered steps, records list, yearly tables). */
 :root {
@@ -518,6 +520,19 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       remove: function (id) { return col.doc(id).delete(); }
     };
   }
+  function makeFirebaseStore() {
+    var col = firebase.firestore().collection("cases");
+    return {
+      shared: true,
+      subscribe: function (fn, onErr) {
+        col.onSnapshot(function (snap) {
+          fn(snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), snap.metadata && snap.metadata.fromCache);
+        }, onErr);
+      },
+      save: function (id, data) { return col.doc(id).set(data); },
+      remove: function (id) { return col.doc(id).delete(); }
+    };
+  }
   function setSync(ok, text) { $("sync").className = "sync" + (ok ? " ok" : ""); $("syncText").textContent = text; }
 
   /* ---------- form construction ---------- */
@@ -1007,15 +1022,24 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 
   (async function () {
     try {
-      var db = window.claude && await window.claude.use("db");
-      if (db) {
-        var shared = makeDbStore(db), timer = setTimeout(function () { setSync(false, "ዳታቤዙን ማግኘት አልተቻለም፣ እየሞከረ ነው…"); }, 10000);
+      var firebaseConfig = {
+        apiKey: "AIzaSyBsa0iNm77HyHDCtz2dIQf0YwdpmO23gBk",
+        authDomain: "data-moj-2012-2019.firebaseapp.com",
+        projectId: "data-moj-2012-2019",
+        storageBucket: "data-moj-2012-2019.firebasestorage.app",
+        messagingSenderId: "542994536239",
+        appId: "1:542994536239:web:f6cc2a64c340c9940e73da",
+        measurementId: "G-G8JNRTLHP4"
+      };
+      if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        var shared = makeFirebaseStore(), timer = setTimeout(function () { setSync(false, "ዳታቤዙን ማግኘት አልተቻለም፣ እየሞከረ ነው…"); }, 10000);
         store = shared;
         shared.subscribe(function (l, fc) { if (!fc) clearTimeout(timer); onData(l, fc); }, function () { clearTimeout(timer); setSync(false, "ዳታቤዙ አልተገናኘም"); });
       } else {
         store = makeLocalStore();
         store.subscribe(onData);
-        setSync(false, "ዳታቤዙን ማግኘት አልተቻለም");
+        setSync(false, "Firebase config ያስገቡ");
       }
     } catch (e) {
       store = makeLocalStore();
