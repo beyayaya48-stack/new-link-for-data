@@ -375,11 +375,10 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     { id: "o3", n: "3", t: "ሴክስቶርሽን (Sextortion)" },
     { id: "o4", n: "4", t: "የሕፃናት ኦንላይን ግሩሚንግ (Online Grooming)" },
     { id: "o5", n: "5", t: "የሕፃናት ወሲባዊ ይዘት (CSAM)" },
-    { id: "o6", n: "6", t: "የሳይበር ትንኮሳና ማስፈራሪያ" },
-    { id: "o7", n: "7", t: "ሌሎች (ወዘተ)", s: "የሳይበር ማጭበርበር፣ ስም ማጥፋትና ማስፈራራት" },
-    { id: "o8", n: "8", t: "ሽብር መፍጠር" },
-    { id: "o9", n: "9", t: "ሁከትና ብጥብጥ መፍጠር" },
-    { id: "o10", n: "10", t: "የማህበራዊ ሚዲያ" }
+    { id: "o6", n: "6", t: "የሳይበር ትንኮሳና ማስፈራራት" },
+    { id: "o7", n: "7", t: "ሌሎች (ወዘተ)", s: "የሳይበር/ፋይናንስ ማጭበርበር" },
+    { id: "o8", n: "8", t: "ማህበራዊ ሚዲያን በመጠቀም ስም ማጥፋት" },
+    { id: "o9", n: "9", t: " በማህበራዊ ሚዲያ አማካኝነት ሽብር መፍጠር/ማነሳሳት/ድጋፍ ማድረግ" }
   ];
   var VICTIMS = [
     { id: "child", n: "1", t: "ሕፃናት" },
@@ -408,7 +407,6 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     { id: "other", n: "•", t: "ሌሎች (Other)" }
   ];
   function platText(r) {
-    if (r.offense !== "o10") return "";
     return (r.platforms || []).map(function (id) {
       var p = PLATFORMS.filter(function (x) { return x.id === id; })[0];
       return id === "other" ? "ሌሎች" + (r.platformOther ? ": " + r.platformOther : "") : (p ? p.t : id);
@@ -557,7 +555,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   var checkedVals = function (name) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function (e) { return e.value; }); };
   function syncSubs() {
     $("childSub").hidden = radioVal("victim") !== "child";
-    $("platformSub").hidden = radioVal("offense") !== "o10"; $("platOtherWrap").hidden = checkedVals("platform").indexOf("other") < 0;
+    $("platformSub").hidden = false; $("platOtherWrap").hidden = checkedVals("platform").indexOf("other") < 0;
     $("verdictSub").hidden = checkedVals("decision").indexOf("charge") < 0;
     var stg = checkedVals("stage"); $("hearingBox").hidden = stg.indexOf("hearing") < 0; $("courtBox").hidden = stg.indexOf("court") < 0;
     Array.prototype.forEach.call(document.querySelectorAll('input[name="court"]'), function (e) { $("cd_" + e.value).hidden = !e.checked; });
@@ -591,7 +589,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   }
   var toInt = function (v) { var n = parseInt(v, 10); return isNaN(n) ? NaN : n; };
   function isIncomplete(r) {
-    return !r.offense || !r.year || !r.victim || (r.victim === "child" && !r.childSex) || r.defendants == null || r.defendants === "" || !(r.decisions || []).length || ((r.decisions || []).indexOf("charge") >= 0 && !chargeStageOk(r)) || (r.offense === "o10" && !(r.platforms || []).length);
+    return !r.offense || !r.year || !r.victim || (r.victim === "child" && !r.childSex) || r.defendants == null || r.defendants === "" || !(r.decisions || []).length || ((r.decisions || []).indexOf("charge") >= 0 && !chargeStageOk(r));
   }
   function stateOk(fs, r) { return !fs || (fs === "inc" ? isIncomplete(r) : !isIncomplete(r)); }
   function isFinal(r) { return r.status === "final" || (r.status == null && !isIncomplete(r)); }
@@ -611,14 +609,13 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var charge = decisions.indexOf("charge") >= 0;
     var convicted = charge ? (toInt($("convicted").value) || 0) : 0, acquitted = charge ? (toInt($("acquitted").value) || 0) : 0;
     var st = readStage(charge);
-    var plats = offense === "o10" ? checkedVals("platform") : [], platOther = plats.indexOf("other") >= 0 ? $("platOther").value.trim() : "";
+    var plats = checkedVals("platform"), platOther = plats.indexOf("other") >= 0 ? $("platOther").value.trim() : "";
     var err = "";
     if (!asFinal) {
       if (!cr && !pp) err = "ደረጃ 2፡ CR ቁጥር ወይም PP ቁጥር ያስገቡ።";
       else if (charge && !isNaN(defendants) && convicted + acquitted > defendants) err = "ጥፋተኛ ተብለው የተቀጡ እና በነጻ የተሰናበቱ ድምር (" + (convicted + acquitted) + ") ከተከሳሾች ብዛት (" + defendants + ") መብለጥ አይችልም።";
     }
     else if (!offense) err = "ደረጃ 1፡ የወንጀል ዓይነት ይምረጡ።";
-    else if (offense === "o10" && !plats.length) err = "ደረጃ 1፡ የማህበራዊ ሚዲያ መድረክ ይምረጡ።";
     else if (!year) err = "ደረጃ 2፡ ዓመተ ምሕረት ይምረጡ።";
     else if (!cr && !pp) err = "ደረጃ 2፡ CR ቁጥር ወይም PP ቁጥር ያስገቡ።";
     else if (!victim) err = "ደረጃ 3፡ የተጎጂዎች ምድብ ይምረጡ።";
