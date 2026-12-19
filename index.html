@@ -1,0 +1,960 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>የፖሊሲ ጥናት</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Amharic data-entry register for social media and cyber crime case files, 2012-2019 Ethiopian calendar. Pick an offense category, enter CR and PP numbers, victim category, number of defendants and decisions, then see yearly summary tables and export to Excel. Case register, prosecution statistics tool. Imports several Excel or CSV files at once (all sheets), removes duplicate CR and PP numbers and adds them as drafts.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: sticky tab bar over three views (entry form as numbered steps, records list, yearly tables). */
+:root {
+  --bg: #f2f4f6;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --muted: #5b6875;
+  --line: #d9dee3;
+  --accent: #1f5f8b;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3eef6;
+  --good: #1d7a4d;
+  --good-soft: #e1f2e9;
+  --warn: #a35a00;
+  --warn-soft: #fbeedb;
+  --bad: #b3261e;
+  --bad-soft: #fbe5e3;
+  --font-body: "Noto Sans Ethiopic", "Noto Sans", system-ui, sans-serif;
+  --font-num: "Noto Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f161d; --surface: #17212b; --ink: #e8edf1; --muted: #9aa8b5; --line: #2b3946;
+    --accent: #6fb2e0; --accent-ink: #0b1a25; --accent-soft: #1b3345;
+    --good: #5fcf98; --good-soft: #14352a; --warn: #f0b35e; --warn-soft: #3a2b12;
+    --bad: #ff8d84; --bad-soft: #3d1b19; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f161d; --surface: #17212b; --ink: #e8edf1; --muted: #9aa8b5; --line: #2b3946;
+  --accent: #6fb2e0; --accent-ink: #0b1a25; --accent-soft: #1b3345;
+  --good: #5fcf98; --good-soft: #14352a; --warn: #f0b35e; --warn-soft: #3a2b12;
+  --bad: #ff8d84; --bad-soft: #3d1b19; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 980px; margin: 0 auto; }
+header.top { padding-block: 22px 14px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; justify-content: space-between; }
+header.top h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; text-wrap: balance; }
+header.top p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.sync { font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; }
+.sync.ok i { background: var(--good); }
+nav.tabs {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; padding-top: 4px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+nav.tabs button {
+  font: inherit; font-weight: 600; background: none; border: 0; color: var(--muted);
+  padding: 11px 16px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap;
+}
+nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+nav.tabs .count { font-family: var(--font-num); background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 0 7px; font-size: .78rem; margin-inline-start: 6px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+section.view { padding-top: 20px; }
+
+/* Form steps */
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; margin-bottom: 14px; }
+.step h2 { margin: 0 0 12px; font-size: 1.02rem; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.step h2 .tag { font-size: .74rem; font-weight: 600; letter-spacing: .04em; color: var(--accent); background: var(--accent-soft); padding: 1px 9px; border-radius: 4px; white-space: nowrap; }
+.step h2 .hint { font-weight: 400; color: var(--muted); font-size: .84rem; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.opt { position: relative; display: block; }
+.opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt span {
+  display: flex; gap: 9px; align-items: flex-start; height: 100%;
+  border: 1.5px solid var(--line); border-radius: 6px; padding: 10px 12px; background: var(--bg);
+}
+.opt span b { font-family: var(--font-num); color: var(--muted); font-weight: 600; min-width: 1.4em; }
+.opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.opt input:checked + span b { color: var(--accent); }
+.opt input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.opt input[type=checkbox] + span::after { content: ""; margin-inline-start: auto; flex: none; width: 18px; height: 18px; border: 1.5px solid var(--muted); border-radius: 4px; }
+.opt input[type=checkbox]:checked + span::after { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent-soft); }
+.opt small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.sub { margin: 10px 0 0 0; padding-inline-start: 16px; border-inline-start: 3px solid var(--accent); }
+.sub p { margin: 0 0 8px; color: var(--muted); font-size: .85rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+label.f { display: flex; flex-direction: column; gap: 5px; font-weight: 500; font-size: .9rem; min-width: 0; }
+input[type=text], input[type=number], select, textarea, .f input {
+  font: inherit; font-family: var(--font-num); color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--line); border-radius: 6px; padding: 9px 11px; width: 100%; min-width: 0;
+}
+select { font-family: var(--font-body); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button.btn {
+  font: inherit; font-weight: 600; border-radius: 6px; padding: 10px 20px; cursor: pointer;
+  border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+}
+button.btn.ghost { background: transparent; color: var(--accent); }
+button.btn.danger { border-color: var(--bad); background: var(--bad); color: #fff; }
+button.btn.small { padding: 4px 11px; font-size: .84rem; }
+button.btn:disabled { opacity: .55; cursor: default; }
+.msg { padding: 10px 14px; border-radius: 6px; font-size: .9rem; margin-bottom: 14px; }
+.msg.err { background: var(--bad-soft); color: var(--bad); }
+.msg.ok { background: var(--good-soft); color: var(--good); }
+.msg.warn { background: var(--warn-soft); color: var(--warn); }
+.editing { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 8px 14px; margin-bottom: 14px; font-size: .9rem; }
+
+/* Tables */
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+thead th { background: var(--accent-soft); color: var(--ink); font-weight: 600; position: sticky; top: 0; }
+td.n, th.n { text-align: end; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.zero { color: var(--muted); opacity: .6; }
+tfoot td, tr.total td { font-weight: 700; background: var(--bg); }
+td.tot, th.tot { border-inline-start: 1px solid var(--line); font-weight: 700; }
+.tbl-block { margin-bottom: 30px; }
+.tbl-block h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.tbl-block p { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.filters > * { flex: 1 1 170px; min-width: 0; }
+.chip { display: inline-block; font-size: .78rem; padding: 0 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); margin: 1px 3px 1px 0; white-space: nowrap; }
+.chip.g { background: var(--good-soft); color: var(--good); }
+.empty { text-align: center; padding: 36px 16px; color: var(--muted); }
+.empty b { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 4px; }
+td.act { white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; }
+.lead { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+textarea { font: inherit; font-family: var(--font-body); color: var(--ink); background: var(--bg); border: 1.5px solid var(--line); border-radius: 6px; padding: 9px 11px; width: 100%; min-width: 0; min-height: 46px; resize: vertical; }
+.stage { display: grid; gap: 10px; }
+.stage > .opt { max-width: 380px; }
+.cgroup h4 { margin: 16px 0 6px; font-size: .95rem; }
+.cgroup:first-child h4 { margin-top: 4px; }
+.leaf { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 8px; margin-bottom: 8px; align-items: start; }
+@media (max-width: 640px) { .leaf { grid-template-columns: 1fr; } }
+.chip.w { background: var(--warn-soft); color: var(--warn); }
+.import { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
+.import summary { cursor: pointer; font-weight: 600; padding: 12px 16px; color: var(--accent); }
+.import .body { padding: 0 16px 16px; }
+.import input[type=file] { font: inherit; max-width: 100%; }
+@media (max-width: 560px) { header.top h1 { font-size: 1.3rem; } .step { padding: 14px; } }
+@media (prefers-reduced-motion: no-preference) { .opt span { transition: border-color .12s, background .12s; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>የፖሊሲ ጥናት</h1>
+      <p>የማኅበራዊ ሚዲያ ወንጀሎች መዝገብ · 2012–2019 ዓ.ም</p>
+    </div>
+    <div class="sync" id="sync" role="status"><i></i><span id="syncText">በመጫን ላይ…</span></div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="ክፍሎች">
+    <button role="tab" id="tab-entry" aria-selected="true" data-view="entry">መዝገብ ማስገቢያ</button>
+    <button role="tab" id="tab-list" aria-selected="false" data-view="list">የተመዘገቡ (ረቂቅ)<span class="count" id="countBadge">0</span></button>
+    <button role="tab" id="tab-edit" aria-selected="false" data-view="edit">አርትዕ</button>
+    <button role="tab" id="tab-final" aria-selected="false" data-view="final">የመጨረሻ ዳታ<span class="count" id="finalBadge">0</span></button>
+    <button role="tab" id="tab-tables" aria-selected="false" data-view="tables">ሠንጠረዦች</button>
+  </nav>
+
+  <!-- ENTRY -->
+  <section class="view" id="view-entry" role="tabpanel" aria-labelledby="tab-entry">
+   <div id="entryHost"><div id="formWrap">
+    <div id="editBanner" class="editing" hidden></div>
+    <div id="formMsg" role="alert" hidden></div>
+    <form id="form" autocomplete="off" novalidate>
+
+      <div class="step">
+        <h2><span class="tag">ደረጃ 1 · Step 1</span> የወንጀል ዓይነት ይምረጡ <span class="hint">Select Offense Category — 10 Types (ሠንጠረዥ 1)</span></h2>
+        <div class="opts" id="offenseOpts"></div>
+        <div class="sub" id="platformSub" hidden>
+          <p>የማህበራዊ ሚዲያ መድረክ ይምረጡ (ከአንድ በላይ መምረጥ ይቻላል)</p>
+          <div class="opts" id="platformOpts"></div>
+          <div id="platOtherWrap" hidden style="margin-top:12px">
+            <label class="f" for="platOther">ሌላ መድረክ ከሆነ ስሙን ይጻፉ
+              <input type="text" id="platOther" placeholder="ለምሳሌ X (Twitter)">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="tag">ደረጃ 2</span> ዓመት፣ CR ቁጥር እና PP ቁጥር</h2>
+        <div class="fields">
+          <label class="f" for="year">ዓመተ ምሕረት
+            <select id="year"></select>
+          </label>
+          <label class="f" for="cr">CR ቁጥር
+            <input type="text" id="cr" inputmode="text" placeholder="ለምሳሌ 123/2015">
+          </label>
+          <label class="f" for="pp">PP ቁጥር
+            <input type="text" id="pp" inputmode="text" placeholder="ለምሳሌ 456/2015">
+          </label>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="tag">ደረጃ 3</span> የተጎጂዎች ምድብ ክፍፍል <span class="hint">አንድ ይምረጡ (ሠንጠረዥ 2)</span></h2>
+        <div class="opts" id="victimOpts"></div>
+        <div class="sub" id="childSub" hidden>
+          <p>ሕፃናት ከተመረጡ ጾታውን ይምረጡ</p>
+          <div class="opts" id="childOpts"></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="tag">ደረጃ 4</span> የተከሳሾች ብዛት</h2>
+        <div class="fields">
+          <label class="f" for="defendants">ቁጥሩን ያስገቡ
+            <input type="number" id="defendants" min="0" step="1" inputmode="numeric" placeholder="0">
+          </label>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="tag">ደረጃ 5</span> ውሳኔ <span class="hint">ከአንድ በላይ መምረጥ ይቻላል (ሠንጠረዥ 4)</span></h2>
+        <div class="opts" id="decisionOpts"></div>
+        <div class="sub" id="verdictSub" hidden>
+          <p>ክስ ስለተመረጠ የክሱን ሁኔታ ይምረጡ (ሁለቱንም መምረጥ ይቻላል)</p>
+          <div class="stage">
+            <label class="opt"><input type="checkbox" name="stage" value="hearing"><span><b>1</b><em style="font-style:normal">ቀጠሮ ላይ</em></span></label>
+            <div class="sub" id="hearingBox" hidden>
+              <p>የቀጠሮ ቀን (የኢትዮጵያ ዘመን አቆጣጠር)</p>
+              <div class="fields">
+                <label class="f" for="hDay">ቀን <select id="hDay"></select></label>
+                <label class="f" for="hMonth">ወር <select id="hMonth"></select></label>
+                <label class="f" for="hYear">ዓመተ ምሕረት <select id="hYear"></select></label>
+              </div>
+            </div>
+            <label class="opt"><input type="checkbox" name="stage" value="court"><span><b>2</b><em style="font-style:normal">የፍርድ ቤት ውሳኔ</em></span></label>
+            <div class="sub" id="courtBox" hidden>
+              <p>የተሰጠውን ውሳኔ ይምረጡ፤ ሲመርጡ ዝርዝር መጻፊያ ይከፈታል።</p>
+              <div id="courtTree"></div>
+            </div>
+          </div>
+          <p style="margin-top:18px">የፍርድ ውጤቱ (የሰዎች ብዛት)</p>
+          <div class="fields">
+            <label class="f" for="convicted">ጥፋተኛ ተብለው የተቀጡ
+              <input type="number" id="convicted" min="0" step="1" inputmode="numeric" placeholder="0">
+            </label>
+            <label class="f" for="acquitted">በነጻ የተሰናበቱ
+              <input type="number" id="acquitted" min="0" step="1" inputmode="numeric" placeholder="0">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="bar">
+        <button type="submit" class="btn" id="saveBtn">ወደ መጨረሻ ዳታ አስቀምጥ</button>
+        <button type="button" class="btn ghost" id="draftBtn">እንደ ረቂቅ አስቀምጥ</button>
+        <button type="button" class="btn ghost" id="resetBtn">አጽዳ</button>
+        <button type="button" class="btn ghost" id="cancelEditBtn" hidden>ወደ ዝርዝር ተመለስ</button>
+      </div>
+    </form>
+   </div></div>
+  </section>
+
+  <!-- EDIT -->
+  <section class="view" id="view-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+    <div id="editMsg" role="status" hidden></div>
+    <div id="pickerBox">
+      <p class="lead">ለማስተካከል መዝገብ ይምረጡ። ዓመት፣ የወንጀል ዓይነት ወይም CR/PP ቁጥር በመፈለግ ያጥሩ።</p>
+      <div class="filters">
+        <select id="eYear" aria-label="በዓመት አጣራ"></select>
+        <select id="eOffense" aria-label="በወንጀል ዓይነት አጣራ"></select>
+        <select id="eState" aria-label="በሁኔታ አጣራ"><option value="">ሁሉም መዛግብት</option><option value="inc">ያልተሟሉ ብቻ</option><option value="full">የተሟሉ ብቻ</option></select>
+        <input type="text" id="eSearch" placeholder="CR ወይም PP ቁጥር ፈልግ" aria-label="ፈልግ">
+      </div>
+      <div class="scroll" id="pickList"></div>
+    </div>
+    <div id="editHost"></div>
+  </section>
+
+  <!-- LIST -->
+  <section class="view" id="view-list" role="tabpanel" aria-labelledby="tab-list" hidden>
+    <div id="listMsg" role="status" hidden></div>
+    <details class="import" id="importBox">
+      <summary>ከ Excel አስገባ (CR / PP ቁጥሮች)</summary>
+      <div class="body">
+        <p class="lead">ከአንድ በላይ የ Excel (.xlsx) ወይም CSV ፋይሎችን በአንድ ጊዜ ይምረጡ (ለምሳሌ የ2013–2017 ፋይሎች)። ሁሉም ሉሆች ይነበባሉ፤ CR እና PP ቁጥራቸው ተመሳሳይ የሆኑ ድርብ ረድፎች ይወገዳሉ። ዓመቱ ከ CR ቁጥር መጨረሻ (15 → 2015)፣ ካልተገኘ ከፋይሉ ስም ይወሰዳል። ሁሉም እንደ ረቂቅ ይገባሉ፤ የቀሩትን በ«አርትዕ» ክፍል ይሞላሉ።</p>
+        <input type="file" id="xlFile" multiple accept=".xlsx,.xls,.csv" aria-label="Excel ፋይል ይምረጡ">
+        <div id="xlMap" hidden>
+          <div class="fields" style="margin:14px 0">
+            <label class="f" for="xlYearDef">ዓመት ካልተገኘ ለሁሉም የሚሆን <select id="xlYearDef"></select></label>
+          </div>
+          <div id="xlReport"></div>
+          <div class="bar"><button type="button" class="btn" id="xlGo">አስገባ</button></div>
+        </div>
+        <div id="xlMsg" role="status" hidden style="margin-top:12px"></div>
+      </div>
+    </details>
+    <div class="filters">
+      <select id="fYear" aria-label="በዓመት አጣራ"></select>
+      <select id="fOffense" aria-label="በወንጀል ዓይነት አጣራ"></select>
+      <select id="fState" aria-label="በሁኔታ አጣራ"><option value="">ሁሉም መዛግብት</option><option value="inc">ያልተሟሉ ብቻ</option><option value="full">የተሟሉ ብቻ</option></select>
+      <input type="text" id="fSearch" placeholder="CR ወይም PP ቁጥር ፈልግ" aria-label="ፈልግ">
+    </div>
+    <div class="scroll" id="listBox"></div>
+  </section>
+
+  <!-- TABLES -->
+  <section class="view" id="view-final" role="tabpanel" aria-labelledby="tab-final" hidden>
+    <p class="lead">እዚህ ያሉት መዝገቦች ብቻ ወደ ሠንጠረዦቹ እና ወደ Excel ይቆጠራሉ። ለመቀየር «አርትዕ»፣ ወደ ረቂቅ ለመመለስ «ወደ ረቂቅ መልስ» ይጫኑ።</p>
+    <div id="finalMsg" role="status" hidden></div>
+    <div class="filters">
+      <select id="fnYear" aria-label="በዓመት አጣራ"></select>
+      <select id="fnOffense" aria-label="በወንጀል ዓይነት አጣራ"></select>
+      <input type="text" id="fnSearch" placeholder="CR ወይም PP ቁጥር ፈልግ" aria-label="ፈልግ">
+    </div>
+    <div class="scroll" id="finalBox"></div>
+  </section>
+
+  <section class="view" id="view-tables" role="tabpanel" aria-labelledby="tab-tables" hidden>
+    <div class="bar" style="margin-bottom:18px">
+      <button type="button" class="btn" id="exportBtn" hidden>ወደ Excel ላክ (.xlsx)</button>
+      <span id="exportMsg" style="color:var(--muted);font-size:.85rem"></span>
+    </div>
+    <div class="tbl-block">
+      <h3>ሠንጠረዥ 1፡ የወንጀል ዓይነቶች ክፍፍል 2012–2019 ዓ.ም</h3>
+      <p>በእያንዳንዱ ዓመት የተመዘገቡ መዛግብት ብዛት በወንጀል ዓይነት።</p>
+      <div class="scroll" id="t1"></div>
+    </div>
+    <div class="tbl-block">
+      <h3>ሠንጠረዥ 2፡ የተጎጂዎች ምድብ ክፍፍል</h3>
+      <p>በእያንዳንዱ ዓመት በተጎጂ ምድብ የተመዘገቡ መዛግብት ብዛት።</p>
+      <div class="scroll" id="t2"></div>
+    </div>
+    <div class="tbl-block">
+      <h3>ሠንጠረዥ 4፡ ዓመታዊ የክስ መዛግብት እና የውሳኔ ሁኔታ</h3>
+      <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ እና 943 የተመረጡባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የአምስቱ የውሳኔ አምዶች ድምር ነው።</p>
+      <div class="scroll" id="t4"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var YEARS = [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019];
+  var OFFENSES = [
+    { id: "o1", n: "1", t: "ሐሰተኛ መረጃ ማሰራጨት" },
+    { id: "o2", n: "2", t: "የጥላቻ ንግግር" },
+    { id: "o3", n: "3", t: "ሴክስቶርሽን (Sextortion)" },
+    { id: "o4", n: "4", t: "የሕፃናት ኦንላይን ግሩሚንግ (Online Grooming)" },
+    { id: "o5", n: "5", t: "የሕፃናት ወሲባዊ ይዘት (CSAM)" },
+    { id: "o6", n: "6", t: "የሳይበር ትንኮሳና ማስፈራሪያ" },
+    { id: "o7", n: "7", t: "ሌሎች (ወዘተ)", s: "የሳይበር ማጭበርበር፣ ስም ማጥፋትና ማስፈራራት" },
+    { id: "o8", n: "8", t: "ሽብር መፍጠር" },
+    { id: "o9", n: "9", t: "ሁከትና ብጥብጥ መፍጠር" },
+    { id: "o10", n: "10", t: "የማህበራዊ ሚዲያ" }
+  ];
+  var VICTIMS = [
+    { id: "child", n: "1", t: "ሕፃናት" },
+    { id: "women", n: "2", t: "ሴቶች (አዋቂ)" },
+    { id: "men", n: "3", t: "ወንዶች (አዋቂ)" },
+    { id: "state", n: "4", t: "ሕዝብና መንግሥት / ሕገ-መንግሥታዊ ሥርዓት" },
+    { id: "private", n: "5", t: "የግል ድርጅት" }
+  ];
+  var CHILD = [{ id: "male", n: "1a", t: "ወንድ" }, { id: "female", n: "1b", t: "ሴት" }];
+  var DECISIONS = [
+    { id: "charge", n: "1", t: "ክስ" },
+    { id: "a", n: "2", t: "42/1/ሀ" },
+    { id: "b", n: "3", t: "42/1/ለ" },
+    { id: "c", n: "4", t: "943" }
+  ];
+  var VCOLS = [
+    { k: "child_male", t: "ሕፃናት · ወንድ" }, { k: "child_female", t: "ሕፃናት · ሴት" },
+    { k: "women", t: "ሴቶች (አዋቂ)" }, { k: "men", t: "ወንዶች (አዋቂ)" },
+    { k: "state", t: "ሕዝብና መንግሥት / ሕገ-መንግሥታዊ ሥርዓት" }, { k: "private", t: "የግል ድርጅት" }
+  ];
+
+  var PLATFORMS = [
+    { id: "facebook", n: "•", t: "ፌስቡክ (Facebook)" }, { id: "instagram", n: "•", t: "ኢንስታግራም (Instagram)" },
+    { id: "youtube", n: "•", t: "ዩቲዩብ (YouTube)" }, { id: "tiktok", n: "•", t: "ቲክቶክ (TikTok)" },
+    { id: "telegram", n: "•", t: "ቴሌግራም (Telegram)" }, { id: "whatsapp", n: "•", t: "ዋትስአፕ (WhatsApp)" },
+    { id: "other", n: "•", t: "ሌሎች (Other)" }
+  ];
+  function platText(r) {
+    if (r.offense !== "o10") return "";
+    return (r.platforms || []).map(function (id) {
+      var p = PLATFORMS.filter(function (x) { return x.id === id; })[0];
+      return id === "other" ? "ሌሎች" + (r.platformOther ? ": " + r.platformOther : "") : (p ? p.t : id);
+    }).join(", ");
+  }
+  function platHtml(r) { var t = platText(r); return t ? '<div style="font-size:.8rem;color:var(--muted)">' + esc(t) + '</div>' : ""; }
+  var ET_MONTHS = ["መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት", "መጋቢት", "ሚያዝያ", "ግንቦት", "ሰኔ", "ሐምሌ", "ነሐሴ", "ጳጉሜን"];
+  var COURT = [
+    { g: "I", t: "የጥፋተኝነት ውሳኔ", items: [
+      { id: "conv_a", n: "a", t: "እስራት" }, { id: "conv_b", n: "b", t: "ገንዘብ" }, { id: "conv_c", n: "c", t: "ገደብ" },
+      { id: "conv_d", n: "d", t: "እስራት እና ገንዘብ" }, { id: "conv_e", n: "e", t: "በገደብ እና እስራት" }, { id: "conv_f", n: "f", t: "ገደብ እና ገንዘብ" },
+      { id: "conv_g", n: "g", t: "በገደብ፣ እስራት እና ገንዘብ" }, { id: "conv_h", n: "h", t: "ሌሎች" }] },
+    { g: "II", t: "ተቆረጠ", items: [
+      { id: "cut_a", n: "a", t: "ተከሳሽ ባለመቅረብ" }, { id: "cut_b", n: "b", t: "ምስክር ባለመቅረብ" }, { id: "cut_c", n: "c", t: "ተከሳሽ እና ምስክር ባለመቅረብ" }] },
+    { g: "III", t: "ክስ እንዲሻሻል", id: "amend" },
+    { g: "IV", t: "የነፃ ውሳኔ", items: [{ id: "free_141", n: "a", t: "141" }, { id: "free_149", n: "b", t: "149/2" }] },
+    { g: "V", t: "መዝገቡ ተዘግቷል", id: "closed" },
+    { g: "VI", t: "በይርጋ ተዘግቷል", id: "prescr" },
+    { g: "VII", t: "ክስ ተቋርጧል", id: "stopped" },
+    { g: "VIII", t: "ስልጣን ላለው የተላከ", id: "referred" }
+  ];
+  function etDateStr(v) { var a = String(v || "").split("-"); if (a.length !== 3) return ""; return parseInt(a[2], 10) + " " + (ET_MONTHS[parseInt(a[1], 10) - 1] || "") + " " + parseInt(a[0], 10); }
+  function courtLines(r) {
+    var out = [], c = r.court || {};
+    COURT.forEach(function (g) {
+      if (g.items) g.items.forEach(function (it) { if (c[it.id] != null) out.push(g.g + "." + it.n + " " + it.t + (c[it.id] ? "፡ " + c[it.id] : "")); });
+      else if (c[g.id] != null) out.push(g.g + ". " + g.t + (c[g.id] ? "፡ " + c[g.id] : ""));
+    });
+    return out;
+  }
+  function stageHtml(r) {
+    var h = "", st = r.stages || [], m = 'font-size:.8rem;color:var(--muted)';
+    if (st.indexOf("hearing") >= 0 && r.hearing) h += '<div style="' + m + '">ቀጠሮ፡ ' + esc(etDateStr(r.hearing)) + ' ዓ.ም</div>';
+    var lines = courtLines(r);
+    if (lines.length) h += '<div style="' + m + '">' + lines.map(function (x) { return esc(x); }).join("<br>") + '</div>';
+    return h;
+  }
+  function chargeStageOk(r) {
+    var st = r.stages || []; if (!st.length) return false;
+    if (st.indexOf("hearing") >= 0 && !r.hearing) return false;
+    if (st.indexOf("court") >= 0 && !Object.keys(r.court || {}).length) return false;
+    return true;
+  }
+  function leafHtml(id, n, t) {
+    return '<div class="leaf"><label class="opt"><input type="checkbox" name="court" value="' + id + '"><span><b>' + esc(n) + '</b><em style="font-style:normal">' + esc(t) + '</em></span></label><textarea id="cd_' + id + '" rows="2" placeholder="ዝርዝር ይጻፉ…" aria-label="' + esc(t) + ' ዝርዝር" hidden></textarea></div>';
+  }
+  function fillDays() {
+    var m = parseInt($("hMonth").value, 10), y = parseInt($("hYear").value, 10), max = m === 13 ? ((y && y % 4 === 3) ? 6 : 5) : 30;
+    var cur = parseInt($("hDay").value, 10), o = '<option value="">ቀን</option>';
+    for (var d = 1; d <= max; d++) o += '<option value="' + d + '">' + d + '</option>';
+    $("hDay").innerHTML = o; if (cur && cur <= max) $("hDay").value = String(cur);
+  }
+  function buildCourt() {
+    var h = "";
+    COURT.forEach(function (g) {
+      if (g.items) h += '<div class="cgroup"><h4>' + g.g + '. ' + esc(g.t) + '</h4>' + g.items.map(function (it) { return leafHtml(it.id, it.n, it.t); }).join("") + '</div>';
+      else h += '<div class="cgroup">' + leafHtml(g.id, g.g, g.t) + '</div>';
+    });
+    $("courtTree").innerHTML = h;
+    $("hMonth").innerHTML = '<option value="">ወር</option>' + ET_MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join("");
+    var yo = ""; for (var y = 2021; y >= 2010; y--) yo += '<option value="' + y + '">' + y + '</option>';
+    $("hYear").innerHTML = '<option value="">ዓመት</option>' + yo;
+    fillDays();
+  }
+  function readStage(charge) {
+    var out = { stages: [], hearing: "", court: {} };
+    if (!charge) return out;
+    out.stages = checkedVals("stage");
+    if (out.stages.indexOf("hearing") >= 0) { var d = $("hDay").value, m = $("hMonth").value, y = $("hYear").value; if (d && m && y) out.hearing = y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); }
+    if (out.stages.indexOf("court") >= 0) checkedVals("court").forEach(function (id) { out.court[id] = $("cd_" + id).value.trim(); });
+    return out;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var offenseName = function (id) { var o = OFFENSES.filter(function (x) { return x.id === id; })[0]; return o ? o.n + ". " + o.t : "—"; };
+  var victimKey = function (r) { return r.victim === "child" ? "child_" + r.childSex : r.victim; };
+  var victimName = function (r) {
+    if (r.victim === "child") return "ሕፃናት · " + (r.childSex === "male" ? "ወንድ" : "ሴት");
+    var v = VICTIMS.filter(function (x) { return x.id === r.victim; })[0]; return v ? v.t : "—";
+  };
+  var decName = function (id) { var d = DECISIONS.filter(function (x) { return x.id === id; })[0]; return d ? d.t : id; };
+
+  var records = [];
+  var editingId = null;
+  var store = null;
+
+  /* ---------- storage: shared db, with a local fallback ---------- */
+  function makeLocalStore() {
+    var KEY = "cyber-register-v1", cache = [], cb = null;
+    try { cache = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { cache = []; }
+    function persist() { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} if (cb) cb(cache.slice()); }
+    return {
+      shared: false,
+      subscribe: function (fn) { cb = fn; fn(cache.slice()); },
+      save: function (id, data) { var i = cache.findIndex(function (r) { return r.id === id; }); var rec = Object.assign({ id: id }, data); if (i >= 0) cache[i] = rec; else cache.push(rec); persist(); return Promise.resolve(); },
+      remove: function (id) { cache = cache.filter(function (r) { return r.id !== id; }); persist(); return Promise.resolve(); }
+    };
+  }
+  function makeDbStore(db) {
+    var col = db.collection("cases");
+    return {
+      shared: true,
+      subscribe: function (fn, onErr) {
+        col.onSnapshot(function (snap) {
+          fn(snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), snap.metadata && snap.metadata.fromCache);
+        }, onErr);
+      },
+      save: function (id, data) { return col.doc(id).set(data); },
+      remove: function (id) { return col.doc(id).delete(); }
+    };
+  }
+  function setSync(ok, text) { $("sync").className = "sync" + (ok ? " ok" : ""); $("syncText").textContent = text; }
+
+  /* ---------- form construction ---------- */
+  function optHtml(type, name, o, extra) {
+    return '<label class="opt"><input type="' + type + '" name="' + name + '" value="' + o.id + '"><span><b>' + esc(o.n) + '</b><em style="font-style:normal">' + esc(o.t) + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '</em></span></label>';
+  }
+  function buildForm() {
+    $("offenseOpts").innerHTML = OFFENSES.map(function (o) { return optHtml("radio", "offense", o); }).join("");
+    $("victimOpts").innerHTML = VICTIMS.map(function (o) { return optHtml("radio", "victim", o); }).join("");
+    $("childOpts").innerHTML = CHILD.map(function (o) { return optHtml("radio", "childSex", o); }).join("");
+    $("decisionOpts").innerHTML = DECISIONS.map(function (o) { return optHtml("checkbox", "decision", o); }).join("");
+    buildCourt();
+    $("platformOpts").innerHTML = PLATFORMS.map(function (o) { return optHtml("checkbox", "platform", o); }).join("");
+    var yo = YEARS.map(function (y) { return '<option value="' + y + '">' + y + ' ዓ.ም</option>'; }).join("");
+    $("year").innerHTML = '<option value="">ዓመት ይምረጡ</option>' + yo;
+    $("fYear").innerHTML = '<option value="">ሁሉም ዓመታት</option>' + yo;
+    $("fOffense").innerHTML = '<option value="">ሁሉም የወንጀል ዓይነቶች</option>' + OFFENSES.map(function (o) { return '<option value="' + o.id + '">' + esc(o.n + ". " + o.t) + '</option>'; }).join("");
+    $("eYear").innerHTML = $("fYear").innerHTML; $("eOffense").innerHTML = $("fOffense").innerHTML;
+    $("fnYear").innerHTML = $("fYear").innerHTML; $("fnOffense").innerHTML = $("fOffense").innerHTML;
+  }
+  var radioVal = function (name) { var e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : ""; };
+  var checkedVals = function (name) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + name + '"]:checked'), function (e) { return e.value; }); };
+  function syncSubs() {
+    $("childSub").hidden = radioVal("victim") !== "child";
+    $("platformSub").hidden = radioVal("offense") !== "o10"; $("platOtherWrap").hidden = checkedVals("platform").indexOf("other") < 0;
+    $("verdictSub").hidden = checkedVals("decision").indexOf("charge") < 0;
+    var stg = checkedVals("stage"); $("hearingBox").hidden = stg.indexOf("hearing") < 0; $("courtBox").hidden = stg.indexOf("court") < 0;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="court"]'), function (e) { $("cd_" + e.value).hidden = !e.checked; });
+  }
+  function showMsg(kind, text) { var m = $("formMsg"); m.hidden = !text; m.className = "msg " + kind; m.textContent = text || ""; }
+  function resetForm() {
+    $("form").reset(); editingId = null; fillDays(); syncSubs(); showMsg("", ""); $("editBanner").hidden = true;
+    $("saveBtn").textContent = "ወደ መጨረሻ ዳታ አስቀምጥ";
+    $("entryHost").appendChild($("formWrap")); $("pickerBox").hidden = false; $("cancelEditBtn").hidden = true;
+  }
+  function setRadio(name, v) { var e = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (e) e.checked = true; }
+  function loadForRecord(r) {
+    resetForm(); editingId = r.id;
+    setRadio("offense", r.offense);
+    (r.platforms || []).forEach(function (v) { var e = document.querySelector('input[name="platform"][value="' + v + '"]'); if (e) e.checked = true; });
+    $("platOther").value = r.platformOther || ""; $("year").value = r.year || ""; $("cr").value = r.cr || ""; $("pp").value = r.pp || "";
+    setRadio("victim", r.victim); if (r.childSex) setRadio("childSex", r.childSex);
+    $("defendants").value = r.defendants == null ? "" : r.defendants;
+    (r.decisions || []).forEach(function (d) { var e = document.querySelector('input[name="decision"][value="' + d + '"]'); if (e) e.checked = true; });
+    $("convicted").value = r.convicted || 0; $("acquitted").value = r.acquitted || 0;
+    (r.stages || []).forEach(function (v) { var e = document.querySelector('input[name="stage"][value="' + v + '"]'); if (e) e.checked = true; });
+    Object.keys(r.court || {}).forEach(function (id) { var e = document.querySelector('input[name="court"][value="' + id + '"]'); if (e) { e.checked = true; $("cd_" + id).value = r.court[id] || ""; } });
+    var hp = String(r.hearing || "").split("-");
+    if (hp.length === 3) { $("hYear").value = String(parseInt(hp[0], 10)); $("hMonth").value = String(parseInt(hp[1], 10)); fillDays(); $("hDay").value = String(parseInt(hp[2], 10)); }
+    syncSubs();
+    var xn = [r.xOffense && ("ወንጀል «" + r.xOffense + "»"), r.xDecision && ("ውሳኔ «" + r.xDecision + "»"), r.xOther && ("ሌላ «" + r.xOther + "»")].filter(Boolean).join(" · ");
+    $("editBanner").hidden = false; $("editBanner").textContent = "አርትዖት ላይ ነዎት፡ CR " + (r.cr || "—") + " · PP " + (r.pp || "—") + " · " + (isFinal(r) ? "የመጨረሻ ዳታ" : "ረቂቅ") + (xn ? " — ከ Excel፡ " + xn : "");
+    $("saveBtn").textContent = "ወደ መጨረሻ ዳታ አስቀምጥ";
+    $("editHost").appendChild($("formWrap")); $("pickerBox").hidden = true; $("cancelEditBtn").hidden = false; $("editMsg").hidden = true;
+    showView("edit"); window.scrollTo(0, 0);
+  }
+  var toInt = function (v) { var n = parseInt(v, 10); return isNaN(n) ? NaN : n; };
+  function isIncomplete(r) {
+    return !r.offense || !r.year || !r.victim || (r.victim === "child" && !r.childSex) || r.defendants == null || r.defendants === "" || !(r.decisions || []).length || ((r.decisions || []).indexOf("charge") >= 0 && !chargeStageOk(r)) || (r.offense === "o10" && !(r.platforms || []).length);
+  }
+  function stateOk(fs, r) { return !fs || (fs === "inc" ? isIncomplete(r) : !isIncomplete(r)); }
+  function isFinal(r) { return r.status === "final" || (r.status == null && !isIncomplete(r)); }
+  function setStatus(id, status, msgId) {
+    var r = records.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var d = Object.assign({}, r); delete d.id; d.status = status; d.updatedAt = new Date().toISOString();
+    var m = $(msgId), who = "CR " + (r.cr || "—") + " · PP " + (r.pp || "—");
+    store.save(id, d).then(function () { m.hidden = false; m.className = "msg ok"; m.textContent = who + (status === "final" ? " ወደ መጨረሻ ዳታ ተልኳል።" : " ወደ ረቂቅ ተመልሷል።"); })
+      .catch(function () { m.hidden = false; m.className = "msg err"; m.textContent = "መቀየር አልተቻለም።"; });
+  }
+
+  function onSubmit(ev) { ev.preventDefault(); saveRecord(true); }
+  function saveRecord(asFinal) {
+    var offense = radioVal("offense"), year = toInt($("year").value), cr = $("cr").value.trim(), pp = $("pp").value.trim();
+    var victim = radioVal("victim"), childSex = radioVal("childSex"), defendants = toInt($("defendants").value);
+    var decisions = checkedVals("decision");
+    var charge = decisions.indexOf("charge") >= 0;
+    var convicted = charge ? (toInt($("convicted").value) || 0) : 0, acquitted = charge ? (toInt($("acquitted").value) || 0) : 0;
+    var st = readStage(charge);
+    var plats = offense === "o10" ? checkedVals("platform") : [], platOther = plats.indexOf("other") >= 0 ? $("platOther").value.trim() : "";
+    var err = "";
+    if (!asFinal) {
+      if (!cr && !pp) err = "ደረጃ 2፡ CR ቁጥር ወይም PP ቁጥር ያስገቡ።";
+      else if (charge && !isNaN(defendants) && convicted + acquitted > defendants) err = "ጥፋተኛ ተብለው የተቀጡ እና በነጻ የተሰናበቱ ድምር (" + (convicted + acquitted) + ") ከተከሳሾች ብዛት (" + defendants + ") መብለጥ አይችልም።";
+    }
+    else if (!offense) err = "ደረጃ 1፡ የወንጀል ዓይነት ይምረጡ።";
+    else if (offense === "o10" && !plats.length) err = "ደረጃ 1፡ የማህበራዊ ሚዲያ መድረክ ይምረጡ።";
+    else if (!year) err = "ደረጃ 2፡ ዓመተ ምሕረት ይምረጡ።";
+    else if (!cr && !pp) err = "ደረጃ 2፡ CR ቁጥር ወይም PP ቁጥር ያስገቡ።";
+    else if (!victim) err = "ደረጃ 3፡ የተጎጂዎች ምድብ ይምረጡ።";
+    else if (victim === "child" && !childSex) err = "ደረጃ 3፡ የሕፃናት ጾታ (ወንድ ወይም ሴት) ይምረጡ።";
+    else if (isNaN(defendants) || defendants < 0) err = "ደረጃ 4፡ የተከሳሾች ብዛት ያስገቡ (0 ወይም ከዚያ በላይ)።";
+    else if (!decisions.length) err = "ደረጃ 5፡ ቢያንስ አንድ ውሳኔ ይምረጡ።";
+    else if (charge && (convicted < 0 || acquitted < 0)) err = "ደረጃ 5፡ ቁጥሮች አሉታዊ መሆን አይችሉም።";
+    else if (charge && !st.stages.length) err = "ደረጃ 5፡ የክሱን ሁኔታ ይምረጡ (ቀጠሮ ላይ ወይም የፍርድ ቤት ውሳኔ)።";
+    else if (charge && st.stages.indexOf("hearing") >= 0 && !st.hearing) err = "ደረጃ 5፡ የቀጠሮውን ቀን፣ ወር እና ዓመት ይምረጡ።";
+    else if (charge && st.stages.indexOf("court") >= 0 && !Object.keys(st.court).length) err = "ደረጃ 5፡ ቢያንስ አንድ የፍርድ ቤት ውሳኔ ይምረጡ።";
+    else if (charge && convicted + acquitted > defendants) err = "ጥፋተኛ ተብለው የተቀጡ እና በነጻ የተሰናበቱ ድምር (" + (convicted + acquitted) + ") ከተከሳሾች ብዛት (" + defendants + ") መብለጥ አይችልም።";
+    if (err) { showMsg("err", err); window.scrollTo(0, 0); return; }
+
+    var id = editingId || ("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    var prev = records.filter(function (r) { return r.id === editingId; })[0];
+    var data = {
+      offense: offense, year: year || "", cr: cr, pp: pp, victim: victim, childSex: victim === "child" ? childSex : "",
+      defendants: isNaN(defendants) ? null : defendants, decisions: decisions, convicted: convicted, acquitted: acquitted,
+      platforms: plats, platformOther: platOther,
+      stages: st.stages, hearing: st.hearing, court: st.court,
+      status: asFinal ? "final" : "draft", source: (prev && prev.source) || "",
+      xOffense: (prev && prev.xOffense) || "", xDecision: (prev && prev.xDecision) || "", xOther: (prev && prev.xOther) || "",
+      createdAt: prev && prev.createdAt ? prev.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString()
+    };
+    var dup = records.some(function (r) { return r.id !== id && ((cr && r.cr === cr) || (pp && r.pp === pp)); });
+    $("saveBtn").disabled = true; $("draftBtn").disabled = true;
+    store.save(id, data).then(function () {
+      var wasEdit = !!editingId;
+      var okText = (asFinal ? "ወደ መጨረሻ ዳታ ተቀምጧል።" : "እንደ ረቂቅ ተቀምጧል።") + (dup ? " ማሳሰቢያ፡ ይህ CR ወይም PP ቁጥር ቀደም ብሎ ገብቷል።" : "");
+      resetForm();
+      if (wasEdit) { var em = $("editMsg"); em.hidden = false; em.className = "msg " + (dup ? "warn" : "ok"); em.textContent = okText; showView("edit"); }
+      else showMsg(dup ? "warn" : "ok", okText);
+      window.scrollTo(0, 0);
+    }).catch(function (e) {
+      showMsg("err", "ማስቀመጥ አልተቻለም። " + ((e && e.code === "invalid_argument") ? "ለመጻፍ ፈቃድ የለዎትም (Contributor ወይም Editor ያስፈልጋል)።" : "እንደገና ይሞክሩ።"));
+    }).then(function () { $("saveBtn").disabled = false; $("draftBtn").disabled = false; });
+  }
+
+  /* ---------- aggregation ---------- */
+  function zeroRow(keys) { var o = {}; keys.forEach(function (k) { o[k] = 0; }); return o; }
+  function computeTables() {
+    var t1 = {}, t2 = {}, t4 = {};
+    OFFENSES.forEach(function (o) { t1[o.id] = zeroRow(YEARS); });
+    YEARS.forEach(function (y) {
+      t2[y] = zeroRow(VCOLS.map(function (c) { return c.k; }));
+      t4[y] = { files: 0, defendants: 0, convicted: 0, acquitted: 0, a: 0, b: 0, c: 0 };
+    });
+    records.forEach(function (r) {
+      if (!isFinal(r) || YEARS.indexOf(r.year) < 0) return;
+      if (t1[r.offense]) t1[r.offense][r.year]++;
+      var vk = victimKey(r); if (t2[r.year][vk] != null) t2[r.year][vk]++;
+      var x = t4[r.year]; x.files++; x.defendants += r.defendants || 0;
+      var d = r.decisions || [];
+      if (d.indexOf("charge") >= 0) { x.convicted += r.convicted || 0; x.acquitted += r.acquitted || 0; }
+      if (d.indexOf("a") >= 0) x.a++; if (d.indexOf("b") >= 0) x.b++; if (d.indexOf("c") >= 0) x.c++;
+    });
+    return { t1: t1, t2: t2, t4: t4 };
+  }
+  var sum = function (arr) { return arr.reduce(function (a, b) { return a + b; }, 0); };
+  var td = function (v, cls) { return '<td class="n ' + (cls || "") + (v === 0 ? " zero" : "") + '">' + v + '</td>'; };
+
+  function matrices(T) {
+    var m1 = [["የወንጀል ዓይነት"].concat(YEARS.map(String), ["ጠቅላላ ቁጥር", "%"])];
+    var grand1 = sum(OFFENSES.map(function (o) { return sum(YEARS.map(function (y) { return T.t1[o.id][y]; })); }));
+    OFFENSES.forEach(function (o) {
+      var row = YEARS.map(function (y) { return T.t1[o.id][y]; }), tot = sum(row);
+      m1.push([o.n + ". " + o.t + (o.s ? " (" + o.s + ")" : "")].concat(row, [tot, grand1 ? Math.round(tot / grand1 * 1000) / 10 : 0]));
+    });
+    var yt = YEARS.map(function (y) { return sum(OFFENSES.map(function (o) { return T.t1[o.id][y]; })); });
+    m1.push(["ዓመታዊ ጠቅላላ ድምር"].concat(yt, [grand1, grand1 ? 100 : 0]));
+
+    var m2 = [["ዓመተ ምሕረት"].concat(VCOLS.map(function (c) { return c.t; }), ["ጠቅላላ የተጎጂዎች ድምር"])];
+    YEARS.forEach(function (y) { var row = VCOLS.map(function (c) { return T.t2[y][c.k]; }); m2.push([y + " ዓ.ም"].concat(row, [sum(row)])); });
+    var ct = VCOLS.map(function (c) { return sum(YEARS.map(function (y) { return T.t2[y][c.k]; })); });
+    m2.push(["ጠቅላላ ድምር"].concat(ct, [sum(ct)]));
+
+    var h4 = ["ዓመተ ምሕረት", "የተከፈቱ መዛግብት", "የተከሳሾች ብዛት", "ጥፋተኛ ተብለው የተቀጡ", "በነጻ የተሰናበቱ", "42/1/ሀ", "42/1/ለ", "943", "ጠቅላላ ድምር"];
+    var m4 = [h4], cols = [[], [], [], [], [], [], []];
+    YEARS.forEach(function (y) {
+      var x = T.t4[y], v = [x.files, x.defendants, x.convicted, x.acquitted, x.a, x.b, x.c];
+      v.forEach(function (n, i) { cols[i].push(n); });
+      m4.push([y + " ዓ.ም"].concat(v, [x.convicted + x.acquitted + x.a + x.b + x.c]));
+    });
+    var tv = cols.map(sum); m4.push(["ጠቅላላ ድምር"].concat(tv, [tv[2] + tv[3] + tv[4] + tv[5] + tv[6]]));
+    return { m1: m1, m2: m2, m4: m4 };
+  }
+  function matrixHtml(m, opts) {
+    opts = opts || {};
+    var head = "<thead><tr>" + m[0].map(function (h, i) { return "<th class=\"" + (i ? "n" : "") + (i === m[0].length - 1 || (opts.pctLast && i === m[0].length - 2) ? " tot" : "") + "\">" + esc(h) + "</th>"; }).join("") + "</tr></thead>";
+    var body = "<tbody>" + m.slice(1, -1).map(function (r) {
+      return "<tr>" + r.map(function (c, i) { return i === 0 ? "<td>" + esc(c) + "</td>" : td(c, (i === r.length - 1 || (opts.pctLast && i === r.length - 2)) ? "tot" : ""); }).join("") + "</tr>";
+    }).join("") + "</tbody>";
+    var last = m[m.length - 1];
+    var foot = "<tfoot><tr>" + last.map(function (c, i) { return i === 0 ? "<td>" + esc(c) + "</td>" : "<td class=\"n\">" + c + "</td>"; }).join("") + "</tr></tfoot>";
+    return "<table>" + head + body + foot + "</table>";
+  }
+  function renderTables() {
+    var M = matrices(computeTables());
+    $("t1").innerHTML = matrixHtml(M.m1, { pctLast: true });
+    $("t2").innerHTML = matrixHtml(M.m2);
+    $("t4").innerHTML = matrixHtml(M.m4);
+    return M;
+  }
+
+  /* ---------- records list ---------- */
+  var pendingDelete = null;
+  function renderList() {
+    $("countBadge").textContent = records.filter(function (r) { return !isFinal(r); }).length; $("finalBadge").textContent = records.filter(isFinal).length;
+    var fy = toInt($("fYear").value), fo = $("fOffense").value, q = $("fSearch").value.trim().toLowerCase(), fs = $("fState").value;
+    var rows = records.filter(function (r) {
+      if (isFinal(r) || !stateOk(fs, r)) return false;
+      return (!fy || r.year === fy) && (!fo || r.offense === fo) && (!q || (r.cr || "").toLowerCase().indexOf(q) >= 0 || (r.pp || "").toLowerCase().indexOf(q) >= 0);
+    }).sort(function (a, b) { return (b.year - a.year) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    if (!rows.length) {
+      $("listBox").innerHTML = records.length
+        ? '<div class="empty"><b>ምንም ረቂቅ መዝገብ የለም</b>ማጣሪያውን ይቀይሩ፣ ወይም አዲስ መዝገብ ያስገቡ።</div>'
+        : '<div class="empty"><b>እስካሁን ምንም መዝገብ አልገባም</b>«መዝገብ ማስገቢያ» ክፍል ውስጥ መዝገብ ያስገቡ ወይም ከ Excel ያስገቡ። ሠንጠረዦቹ ከ«የመጨረሻ ዳታ» ይሞላሉ።</div>';
+      return;
+    }
+    $("listBox").innerHTML = "<table><thead><tr><th>ዓመት</th><th>CR ቁጥር</th><th>PP ቁጥር</th><th>የወንጀል ዓይነት</th><th>ተጎጂ</th><th class=\"n\">ተከሳሾች</th><th>ውሳኔ</th><th></th></tr></thead><tbody>" +
+      rows.map(function (r) {
+        var dec = (r.decisions || []).map(function (d) { return '<span class="chip' + (d === "charge" ? " g" : "") + '">' + esc(decName(d)) + '</span>'; }).join("");
+        if ((r.decisions || []).indexOf("charge") >= 0) dec += '<div style="font-size:.8rem;color:var(--muted)">ጥፋተኛ ' + (r.convicted || 0) + ' · ነጻ ' + (r.acquitted || 0) + '</div>'; dec += stageHtml(r);
+        var del = pendingDelete === r.id
+          ? '<button class="btn small danger" data-del-ok="' + r.id + '">አዎ፣ ሰርዝ</button><button class="btn small ghost" data-del-no="1">አይ</button>'
+          : (isIncomplete(r) ? '' : '<button class="btn small" data-send="' + r.id + '">ወደ መጨረሻ ላክ</button>') + '<button class="btn small ghost" data-edit="' + r.id + '">አርትዕ</button><button class="btn small ghost" data-del="' + r.id + '">ሰርዝ</button>';
+        return "<tr><td class=\"n\">" + r.year + "</td><td class=\"n\">" + esc(r.cr || "—") + "</td><td class=\"n\">" + esc(r.pp || "—") + "</td><td>" + esc(offenseName(r.offense)) + platHtml(r) + (r.xOffense && !r.offense ? '<div style="font-size:.8rem;color:var(--muted)">ከ Excel፡ ' + esc(r.xOffense) + '</div>' : '') + "</td><td>" + esc(victimName(r)) + "</td><td class=\"n\">" + (r.defendants == null || r.defendants === "" ? "—" : r.defendants) + "</td><td>" + dec + (!(r.decisions || []).length && r.xDecision ? '<div style="font-size:.8rem;color:var(--muted)">ከ Excel፡ ' + esc(r.xDecision) + '</div>' : '') + (isIncomplete(r) ? '<span class="chip w">ያልተሟላ</span>' : '') + "</td><td class=\"act\"><div class=\"row-actions\">" + del + "</div></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  function onListClick(ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.edit) { var r = records.filter(function (x) { return x.id === b.dataset.edit; })[0]; if (r) loadForRecord(r); }
+    else if (b.dataset.send) { setStatus(b.dataset.send, "final", "listMsg"); }
+    else if (b.dataset.del) { pendingDelete = b.dataset.del; renderList(); }
+    else if (b.dataset.delNo) { pendingDelete = null; renderList(); }
+    else if (b.dataset.delOk) { var id = b.dataset.delOk; pendingDelete = null; store.remove(id).catch(function () { $("listBox").insertAdjacentHTML("beforebegin", '<div class="msg err">መሰረዝ አልተቻለም።</div>'); }); }
+  }
+
+  function renderPicker() {
+    var fy = toInt($("eYear").value), fo = $("eOffense").value, q = $("eSearch").value.trim().toLowerCase(), fs = $("eState").value;
+    var rows = records.filter(function (r) {
+      if (!stateOk(fs, r)) return false;
+      return (!fy || r.year === fy) && (!fo || r.offense === fo) && (!q || (r.cr || "").toLowerCase().indexOf(q) >= 0 || (r.pp || "").toLowerCase().indexOf(q) >= 0);
+    }).sort(function (a, b) { return (b.year - a.year) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    if (!rows.length) {
+      $("pickList").innerHTML = records.length ? '<div class="empty"><b>ምንም መዝገብ አልተገኘም</b>ማጣሪያውን ይቀይሩ።</div>' : '<div class="empty"><b>እስካሁን ምንም መዝገብ አልገባም</b>መጀመሪያ በ«መዝገብ ማስገቢያ» ክፍል መዝገብ ያስገቡ።</div>';
+      return;
+    }
+    $("pickList").innerHTML = "<table><thead><tr><th>ዓመት</th><th>CR ቁጥር</th><th>PP ቁጥር</th><th>የወንጀል ዓይነት</th><th>ተጎጂ</th><th></th></tr></thead><tbody>" +
+      rows.map(function (r) {
+        return "<tr><td class=\"n\">" + r.year + "</td><td class=\"n\">" + esc(r.cr || "—") + "</td><td class=\"n\">" + esc(r.pp || "—") + "</td><td>" + esc(offenseName(r.offense)) + platHtml(r) + "</td><td>" + esc(victimName(r)) + '<br>' + (isFinal(r) ? '<span class="chip g">የመጨረሻ</span>' : '<span class="chip">ረቂቅ</span>') + (isIncomplete(r) ? ' <span class="chip w">ያልተሟላ</span>' : '') + "</td><td class=\"act\"><button class=\"btn small\" data-edit=\"" + r.id + "\">አርትዕ</button></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  function onPickClick(ev) {
+    var b = ev.target.closest("button[data-edit]"); if (!b) return;
+    var r = records.filter(function (x) { return x.id === b.dataset.edit; })[0]; if (r) loadForRecord(r);
+  }
+
+  /* ---------- Excel / CSV import (many files, every sheet) ---------- */
+  var xl = { sheets: [] };
+  var normKey = function (s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase(); };
+  var cellStr = function (row, i) { return i >= 0 && row[i] != null ? String(row[i]).replace(/\s+/g, " ").trim() : ""; };
+  var CR_RE = /(^|[^a-z])cr([^a-z]|$)|ዐ\/ህ|የ\/ዐ/i, PP_RE = /(^|[^a-z])pp([^a-z]|$)|ፖ\/ቁ|የ\/ፖ/i;
+  function xlSay(kind, text) { var m = $("xlMsg"); m.hidden = !text; m.className = "msg " + kind; m.textContent = text || ""; }
+  function colOf(heads, re) { for (var i = 0; i < heads.length; i++) if (re.test(heads[i])) return i; return -1; }
+  function sheetInfo(rows) {
+    var h = -1;
+    for (var i = 0; i < Math.min(rows.length, 10) && h < 0; i++) {
+      if (rows[i].some(function (c) { var t = String(c == null ? "" : c); return CR_RE.test(t) || PP_RE.test(t); })) h = i;
+    }
+    var info = { start: h + 1, cc: 0, pc: 1, yc: -1, oc: 2, dc: 3, tcs: [4, 5] };
+    if (h >= 0) {
+      var heads = rows[h].map(function (c) { return String(c == null ? "" : c).trim(); });
+      var cc = colOf(heads, CR_RE), pc = colOf(heads, PP_RE), oc = colOf(heads, /የወንጀል ዓይነት|offense/i), dc = colOf(heads, /ውሳኔ|decision/i), tc = colOf(heads, /ሌላ|other/i);
+      if (cc >= 0) info.cc = cc; if (pc >= 0) info.pc = pc; if (oc >= 0) info.oc = oc; if (dc >= 0) info.dc = dc; if (tc >= 0) info.tcs = [tc];
+      info.yc = colOf(heads, /year|ዓ\.?ም|ዓመት|ዓመተ/i);
+    }
+    return info;
+  }
+  function fileYear(name) { var m = String(name).match(/(20(?:1[2-9]))/); return m ? +m[1] : ""; }
+  function pushUniq(list, v) { if (v && list.indexOf(v) < 0) list.push(v); }
+  function analyzeImport() {
+    var yd = toInt($("xlYearDef").value) || "";
+    var out = { add: [], rows: 0, skipped: [], dupFile: [], dupApp: 0, parts: [], fromName: 0 };
+    var have = {}, byKey = {};
+    records.forEach(function (r) { have[normKey(r.cr) + "|" + normKey(r.pp)] = 1; });
+    xl.sheets.forEach(function (sh) {
+      var inf = sheetInfo(sh.rows), n = 0, fy = fileYear(sh.file);
+      for (var i = inf.start; i < sh.rows.length; i++) {
+        var row = sh.rows[i], cr = cellStr(row, inf.cc), pp = cellStr(row, inf.pc);
+        if (!cr && !pp) continue;
+        if (!/\d/.test(cr + pp)) { if (!/ዐ\/ህ|የ\/ዐ|ፖ\/ቁ|የ\/ፖ/.test(cr + pp)) out.skipped.push({ file: sh.file, sheet: sh.sheet, row: i + 1, cr: cr, pp: pp }); continue; }
+        n++; out.rows++;
+        var k = normKey(cr) + "|" + normKey(pp), rec = byKey[k], isNew = !rec;
+        if (isNew) { rec = byKey[k] = { cr: cr, pp: pp, year: "", xo: [], xd: [], xt: [] }; }
+        pushUniq(rec.xo, cellStr(row, inf.oc)); pushUniq(rec.xd, cellStr(row, inf.dc));
+        pushUniq(rec.xt, inf.tcs.map(function (c) { return cellStr(row, c); }).filter(Boolean).join(" "));
+        if (!isNew) { out.dupFile.push({ file: sh.file, sheet: sh.sheet, row: i + 1, cr: cr, pp: pp }); continue; }
+        var y = "";
+        if (inf.yc >= 0) { var m0 = cellStr(row, inf.yc).match(/\d{4}/); if (m0 && YEARS.indexOf(+m0[0]) >= 0) y = +m0[0]; }
+        if (!y) { var m1 = cr.match(/\/(\d{2})$/); if (m1 && YEARS.indexOf(2000 + parseInt(m1[1], 10)) >= 0) y = 2000 + parseInt(m1[1], 10); }
+        if (!y && fy) { y = fy; out.fromName++; }
+        if (!y && yd) y = yd;
+        rec.year = y;
+        if (have[k]) { out.dupApp++; continue; }
+        out.add.push(rec);
+      }
+      out.parts.push({ file: sh.file, sheet: sh.sheet, rows: n });
+    });
+    out.add.forEach(function (r) { r.xOffense = r.xo.join(" | "); r.xDecision = r.xd.join(" | "); r.xOther = r.xt.join(" | "); });
+    return out;
+  }
+  function tableOf(head, rows) {
+    return '<div class="scroll" style="margin-top:8px"><table><thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join("") + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join("") + '</tr>'; }).join("") + '</tbody></table></div>';
+  }
+  function updateXlReport() {
+    var a = analyzeImport(), box = $("xlReport");
+    var yc = YEARS.map(function (y) { var c = a.add.filter(function (r) { return r.year === y; }).length; return c ? '<span class="chip">' + y + ': ' + c + '</span> ' : ''; }).join("");
+    var blank = a.add.filter(function (r) { return !r.year; }).length;
+    var det = function (title, count, html) { return count ? '<details style="margin-bottom:10px"><summary>' + title + ' (' + count + ')</summary>' + html + '</details>' : ''; };
+    box.innerHTML = '<p style="margin:0 0 8px"><span class="chip">ፋይሎች/ሉሆች ' + xl.sheets.length + '</span> <span class="chip">ረድፎች ' + a.rows + '</span> <span class="chip w">በፋይሎቹ ውስጥ ድርብ ' + a.dupFile.length + '</span> <span class="chip w">አስቀድሞ በመዝገቡ ያሉ ' + a.dupApp + '</span> <span class="chip g">የሚገቡ አዲስ ' + a.add.length + '</span></p>' +
+      '<p style="margin:0 0 12px;font-size:.88rem">ዓመት፦ ' + (yc || '—') + (blank ? ' <span class="chip w">ዓመት የሌላቸው ' + blank + '</span>' : '') + (a.fromName ? ' <span class="chip">ከፋይል ስም የተወሰደ ' + a.fromName + '</span>' : '') + '</p>' +
+      det('ሉሆች', a.parts.length, tableOf(['ፋይል', 'ሉህ', 'ረድፎች'], a.parts.map(function (p) { return [p.file, p.sheet, p.rows]; }))) +
+      det('የተወገዱ ድርብ ረድፎች', a.dupFile.length, tableOf(['ፋይል', 'ሉህ', 'ረድፍ', 'CR', 'PP'], a.dupFile.slice(0, 60).map(function (d) { return [d.file, d.sheet, d.row, d.cr, d.pp]; }))) +
+      det('ቁጥር የሌላቸው የተዘለሉ ረድፎች', a.skipped.length, tableOf(['ፋይል', 'ሉህ', 'ረድፍ', 'CR', 'PP'], a.skipped.slice(0, 60).map(function (d) { return [d.file, d.sheet, d.row, d.cr, d.pp]; })));
+    $("xlGo").disabled = !a.add.length;
+    $("xlGo").textContent = a.add.length ? a.add.length + " አዲስ መዝገብ ወደ ረቂቅ አስገባ" : "የሚገባ አዲስ መዝገብ የለም";
+  }
+  function readOne(f) {
+    return new Promise(function (res) {
+      var isCsv = /\.csv$/i.test(f.name), fr = new FileReader();
+      fr.onerror = function () { res({ file: f.name, err: true, sheets: [] }); };
+      fr.onload = function () {
+        try {
+          var wb = XLSX.read(fr.result, { type: isCsv ? "string" : "array" });
+          res({ file: f.name, sheets: wb.SheetNames.map(function (nm) { return { file: f.name, sheet: nm, rows: XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, defval: "", raw: false }) }; }) });
+        } catch (e) { res({ file: f.name, err: true, sheets: [] }); }
+      };
+      if (isCsv) fr.readAsText(f, "utf-8"); else fr.readAsArrayBuffer(f);
+    });
+  }
+  function onXlFile() {
+    var files = Array.prototype.slice.call(this.files || []); xlSay("", ""); $("xlMap").hidden = true; xl.sheets = [];
+    if (!files.length) return;
+    if (!window.XLSX) { xlSay("err", "የ Excel አንባቢ አልተጫነም። ገጹን እንደገና ይክፈቱ።"); return; }
+    Promise.all(files.map(readOne)).then(function (rs) {
+      var bad = rs.filter(function (r) { return r.err; }).map(function (r) { return r.file; });
+      rs.forEach(function (r) { xl.sheets = xl.sheets.concat(r.sheets); });
+      if (bad.length) xlSay("warn", "እነዚህ ፋይሎች አልተነበቡም፡ " + bad.join("፣ ") + "። .xlsx ወይም .csv መሆናቸውን ያረጋግጡ።");
+      if (!xl.sheets.length) { if (!bad.length) xlSay("err", "ፋይሎቹ ባዶ ናቸው።"); return; }
+      $("xlMap").hidden = false; updateXlReport();
+    });
+  }
+  function runImport() {
+    var a = analyzeImport(); if (!a.add.length) return;
+    var i = 0, fail = 0, total = a.add.length, stamp = Date.now().toString(36);
+    $("xlGo").disabled = true;
+    (function next() {
+      if (i >= total) {
+        xlSay(fail ? "warn" : "ok", (total - fail) + " መዝገቦች ወደ «የተመዘገቡ (ረቂቅ)» ገብተዋል" + (fail ? "፤ " + fail + " አልገቡም" : "") + "። የቀሩትን ዝርዝሮች ለመሙላት «አርትዕ» ክፍልን ይክፈቱ።");
+        $("xlFile").value = ""; $("xlMap").hidden = true; xl.sheets = []; return;
+      }
+      var r = a.add[i++], now = new Date().toISOString();
+      $("xlMsg").hidden = false; $("xlMsg").className = "msg ok"; $("xlMsg").textContent = "እየገባ ነው… " + i + " / " + total;
+      store.save("x" + stamp + i + Math.random().toString(36).slice(2, 5), {
+        offense: "", year: r.year, cr: r.cr, pp: r.pp, victim: "", childSex: "", defendants: null, decisions: [], convicted: 0, acquitted: 0,
+        source: "excel", status: "draft", xOffense: r.xOffense || "", xDecision: r.xDecision || "", xOther: r.xOther || "", createdAt: now, updatedAt: now
+      }).catch(function () { fail++; }).then(next);
+    })();
+  }
+
+  function renderFinal() {
+    var fy = toInt($("fnYear").value), fo = $("fnOffense").value, q = $("fnSearch").value.trim().toLowerCase();
+    var rows = records.filter(function (r) {
+      return isFinal(r) && (!fy || r.year === fy) && (!fo || r.offense === fo) && (!q || (r.cr || "").toLowerCase().indexOf(q) >= 0 || (r.pp || "").toLowerCase().indexOf(q) >= 0);
+    }).sort(function (a, b) { return (b.year - a.year) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
+    if (!rows.length) {
+      $("finalBox").innerHTML = '<div class="empty"><b>እስካሁን ምንም የመጨረሻ ዳታ የለም</b>በ«አርትዕ» ክፍል መዝገብ ሞልተው «ወደ መጨረሻ ዳታ አስቀምጥ» ይጫኑ።</div>';
+      return;
+    }
+    $("finalBox").innerHTML = "<table><thead><tr><th>ዓመት</th><th>CR ቁጥር</th><th>PP ቁጥር</th><th>የወንጀል ዓይነት</th><th>ተጎጂ</th><th class=\"n\">ተከሳሾች</th><th>ውሳኔ</th><th></th></tr></thead><tbody>" +
+      rows.map(function (r) {
+        var dec = (r.decisions || []).map(function (d) { return '<span class="chip' + (d === "charge" ? " g" : "") + '">' + esc(decName(d)) + '</span>'; }).join("");
+        if ((r.decisions || []).indexOf("charge") >= 0) dec += '<div style="font-size:.8rem;color:var(--muted)">ጥፋተኛ ' + (r.convicted || 0) + ' · ነጻ ' + (r.acquitted || 0) + '</div>'; dec += stageHtml(r);
+        return "<tr><td class=\"n\">" + r.year + "</td><td class=\"n\">" + esc(r.cr || "—") + "</td><td class=\"n\">" + esc(r.pp || "—") + "</td><td>" + esc(offenseName(r.offense)) + platHtml(r) + "</td><td>" + esc(victimName(r)) + "</td><td class=\"n\">" + (r.defendants == null ? "—" : r.defendants) + "</td><td>" + dec + "</td><td class=\"act\"><div class=\"row-actions\"><button class=\"btn small ghost\" data-edit=\"" + r.id + "\">አርትዕ</button><button class=\"btn small ghost\" data-back=\"" + r.id + "\">ወደ ረቂቅ መልስ</button></div></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+  function onFinalClick(ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.edit) { var r = records.filter(function (x) { return x.id === b.dataset.edit; })[0]; if (r) loadForRecord(r); }
+    else if (b.dataset.back) setStatus(b.dataset.back, "draft", "finalMsg");
+  }
+
+  /* ---------- views ---------- */
+  function showView(name) {
+    if (name !== "edit" && editingId) resetForm();
+    ["entry", "list", "edit", "final", "tables"].forEach(function (v) {
+      $("view-" + v).hidden = v !== name; $("tab-" + v).setAttribute("aria-selected", v === name ? "true" : "false");
+    });
+    if (name !== "edit") $("editMsg").hidden = true;
+    if (name === "tables") renderTables();
+    if (name === "edit") renderPicker();
+    if (name === "final") { $("finalMsg").hidden = true; renderFinal(); }
+    if (name === "list") $("listMsg").hidden = true;
+  }
+  function renderAll() { renderList(); renderPicker(); renderFinal(); if (!$("view-tables").hidden) renderTables(); }
+
+  /* ---------- export ---------- */
+  var downloads = null;
+  function exportXlsx() {
+    if (!window.XLSX || !downloads) return;
+    var M = renderTables(), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m1), "ሠንጠረዥ 1");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m2), "ሠንጠረዥ 2");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m4), "ሠንጠረዥ 4");
+    var rec = [["ዓመት", "CR ቁጥር", "PP ቁጥር", "የወንጀል ዓይነት", "የተጎጂ ምድብ", "የተከሳሾች ብዛት", "ውሳኔ", "ጥፋተኛ ተብለው የተቀጡ", "በነጻ የተሰናበቱ", "ቀጠሮ (ዓ.ም)", "የፍርድ ቤት ውሳኔ ዝርዝር", "የማህበራዊ ሚዲያ መድረክ"]];
+    records.filter(isFinal).sort(function (a, b) { return a.year - b.year; }).forEach(function (r) {
+      rec.push([r.year, r.cr || "", r.pp || "", offenseName(r.offense), victimName(r), r.defendants == null ? "" : r.defendants, (r.decisions || []).map(decName).join(", "), r.convicted || 0, r.acquitted || 0, etDateStr(r.hearing), courtLines(r).join(" ; "), platText(r)]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rec), "መዛግብት");
+    var buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    $("exportMsg").textContent = "";
+    downloads.save({ filename: "cyber-crime-register-2012-2019.xlsx", data: buf }).then(function () { $("exportMsg").textContent = "ፋይሉ ተቀምጧል።"; })
+      .catch(function (e) { $("exportMsg").textContent = (e && e.code === "declined") ? "ማስቀመጥ ተሰርዟል።" : "ፋይሉን ማስቀመጥ አልተቻለም።"; });
+  }
+
+  /* ---------- init ---------- */
+  function onData(list, fromCache) {
+    records = list; renderAll();
+    if (store.shared) setSync(!fromCache, fromCache ? "በመጫን ላይ…" : "በጋራ ዳታቤዝ ተቀምጧል · " + list.length + " መዝገብ");
+    else setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ · " + list.length + " መዝገብ");
+  }
+  buildForm();
+  $("form").addEventListener("submit", onSubmit);
+  $("form").addEventListener("change", syncSubs);
+  $("resetBtn").addEventListener("click", resetForm);
+  $("listBox").addEventListener("click", onListClick);
+  ["fYear", "fOffense", "fState"].forEach(function (id) { $(id).addEventListener("change", renderList); });
+  $("fSearch").addEventListener("input", renderList);
+  ["eYear", "eOffense", "eState"].forEach(function (id) { $(id).addEventListener("change", renderPicker); });
+  $("xlYearDef").innerHTML = '<option value="">— የለም —</option>' + YEARS.map(function (y) { return '<option value="' + y + '">' + y + ' ዓ.ም</option>'; }).join("");
+  $("xlFile").addEventListener("change", onXlFile);
+  $("xlYearDef").addEventListener("change", updateXlReport);
+  $("xlGo").addEventListener("click", runImport);
+  $("eSearch").addEventListener("input", renderPicker);
+  $("pickList").addEventListener("click", onPickClick);
+  $("draftBtn").addEventListener("click", function () { saveRecord(false); });
+  ["hMonth", "hYear"].forEach(function (id) { $(id).addEventListener("change", fillDays); });
+  ["fnYear", "fnOffense"].forEach(function (id) { $(id).addEventListener("change", renderFinal); });
+  $("fnSearch").addEventListener("input", renderFinal);
+  $("finalBox").addEventListener("click", onFinalClick);
+  $("cancelEditBtn").addEventListener("click", function () { resetForm(); showView("edit"); });
+  $("exportBtn").addEventListener("click", exportXlsx);
+  document.querySelector("nav.tabs").addEventListener("click", function (e) { var b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
+
+  store = makeLocalStore();
+  store.subscribe(onData);
+
+  (async function () {
+    try {
+      var db = window.claude && await window.claude.use("db");
+      if (db) {
+        var shared = makeDbStore(db), timer = setTimeout(function () { setSync(false, "ዳታቤዙን ማግኘት አልተቻለም፣ እየሞከረ ነው…"); }, 10000);
+        store = shared;
+        shared.subscribe(function (l, fc) { if (!fc) clearTimeout(timer); onData(l, fc); }, function () { clearTimeout(timer); setSync(false, "ዳታቤዙ አልተገናኘም"); });
+      } else setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ · " + records.length + " መዝገብ");
+    } catch (e) { setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ"); }
+    try {
+      downloads = window.claude && await window.claude.use("downloads");
+      if (downloads && window.XLSX) $("exportBtn").hidden = false;
+    } catch (e) {}
+  })();
+})();
+</script>
+
+</body></html>
