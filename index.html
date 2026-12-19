@@ -163,6 +163,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     <button role="tab" id="tab-edit" aria-selected="false" data-view="edit">አርትዕ</button>
     <button role="tab" id="tab-final" aria-selected="false" data-view="final">የመጨረሻ ዳታ<span class="count" id="finalBadge">0</span></button>
     <button role="tab" id="tab-tables" aria-selected="false" data-view="tables">ሠንጠረዦች</button>
+    <button role="tab" id="tab-export" aria-selected="false" data-view="export">ወደ Excel ላክ</button>
   </nav>
 
   <!-- ENTRY -->
@@ -334,8 +335,30 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     </div>
     <div class="tbl-block">
       <h3>ሠንጠረዥ 4፡ ዓመታዊ የክስ መዛግብት እና የውሳኔ ሁኔታ</h3>
-      <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ እና 943 የተመረጡባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የአምስቱ የውሳኔ አምዶች ድምር ነው።</p>
+      <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ እና 943 የተመረጉባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የአምስቱ የውሳኔ አምዶች ድምር ነው።</p>
       <div class="scroll" id="t4"></div>
+    </div>
+  </section>
+
+  <!-- EXPORT -->
+  <section class="view" id="view-export" role="tabpanel" aria-labelledby="tab-export" hidden>
+    <div class="step">
+      <h2>ወደ Excel ይላኩት</h2>
+      <p class="lead">የ«የመጨረሻ ዳታ» ውስጥ ያሉት መዝገቦች ብቻ ወደ Excel ፋይል ይላካሉ። ፋይሉ የሚይዘው ሠንጠረዦችን እና ዝርዝሮችን ይይዛል።</p>
+      <div class="bar">
+        <button type="button" class="btn" id="exportMainBtn">ወደ Excel ላክ (.xlsx)</button>
+        <span id="exportMainMsg" style="color:var(--muted);font-size:.85rem"></span>
+      </div>
+      <div id="exportStatus" class="msg" hidden></div>
+    </div>
+    <div class="step">
+      <h3>የሚያካተቱ ዳታዎች</h3>
+      <ul>
+        <li>ሠንጠረዥ 1፡ የወንጀል ዓይነቶች ክፍፍል</li>
+        <li>ሠንጠረዥ 2፡ የተጎጂዎች ምድብ ክፍፍል</li>
+        <li>ሠንጠረዥ 4፡ ዓመታዊ የክስ መዛግብት እና የውሳኔ ሁኔታ</li>
+        <li>መዛግብት፡ ዝርዝር የመዛግብት ዝርዝር (ዓመት፣ CR፣ PP፣ የወንጀል ዓይነት፣ ተጎጂ፣ ተከሳሾች፣ ውሳኔ፣ ጥፋተኛ፣ በነጻ፣ የፍርድ ቤት ውሳኔ፣ የማህበራዊ ሚዲያ መድረክ)</li>
+      </ul>
     </div>
   </section>
 </div>
@@ -878,7 +901,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   /* ---------- views ---------- */
   function showView(name) {
     if (name !== "edit" && editingId) resetForm();
-    ["entry", "list", "edit", "final", "tables"].forEach(function (v) {
+    ["entry", "list", "edit", "final", "tables", "export"].forEach(function (v) {
       $("view-" + v).hidden = v !== name; $("tab-" + v).setAttribute("aria-selected", v === name ? "true" : "false");
     });
     if (name !== "edit") $("editMsg").hidden = true;
@@ -886,12 +909,36 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     if (name === "edit") renderPicker();
     if (name === "final") { $("finalMsg").hidden = true; renderFinal(); }
     if (name === "list") $("listMsg").hidden = true;
+    if (name === "export") { $("exportStatus").hidden = true; $("exportMainMsg").textContent = ""; }
   }
   function renderAll() { renderList(); renderPicker(); renderFinal(); if (!$("view-tables").hidden) renderTables(); }
 
   /* ---------- export ---------- */
   var downloads = null;
   function exportXlsx() {
+    if (!window.XLSX) return;
+    var M = renderTables(), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m1), "ሠንጠረዥ 1");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m2), "ሠንጠረዥ 2");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m4), "ሠንጠረዥ 4");
+    var rec = [["ዓመት", "CR ቁጥር", "PP ቁጥር", "የወንጀል ዓይነት", "የተጎጂ ምድብ", "የተከሳሾች ብዛት", "ውሳኔ", "ጥፋተኛ ተብለው የተቀጡ", "በነጻ የተሰናበቱ", "ቀጠሮ (ዓ.ም)", "የፍርድ ቤት ውሳኔ ዝርዝር", "የማህበራዊ ሚዲያ መድረክ"]];
+    records.filter(isFinal).sort(function (a, b) { return a.year - b.year; }).forEach(function (r) {
+      rec.push([r.year, r.cr || "", r.pp || "", offenseName(r.offense), victimName(r), r.defendants == null ? "" : r.defendants, (r.decisions || []).map(decName).join(", "), r.convicted || 0, r.acquitted || 0, etDateStr(r.hearing), courtLines(r).join(" ; "), platText(r)]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rec), "መዛግብት");
+    var buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "cyber-crime-register-2012-2019.xlsx";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  }
+  function exportXlsxWithDownloads() {
     if (!window.XLSX || !downloads) return;
     var M = renderTables(), wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(M.m1), "ሠንጠረዥ 1");
@@ -907,12 +954,30 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     downloads.save({ filename: "cyber-crime-register-2012-2019.xlsx", data: buf }).then(function () { $("exportMsg").textContent = "ፋይሉ ተቀምጧል።"; })
       .catch(function (e) { $("exportMsg").textContent = (e && e.code === "declined") ? "ማስቀመጥ ተሰርዟል።" : "ፋይሉን ማስቀመጥ አልተቻለም።"; });
   }
+  function onExportMainClick() {
+    var finalCount = records.filter(isFinal).length;
+    if (finalCount === 0) {
+      $("exportStatus").hidden = false;
+      $("exportStatus").className = "msg warn";
+      $("exportStatus").textContent = "ምንም የመጨረሻ ዳታ የለም። እባክያን ወደ «የመጨረሻ ዳታ» ይማስገቡ እና ወደ መጨረሻ ዳታ ይልኩ።";
+      return;
+    }
+    try {
+      exportXlsx();
+      $("exportStatus").hidden = false;
+      $("exportStatus").className = "msg ok";
+      $("exportStatus").textContent = "ፋይሉ ተቀምጧል። " + finalCount + " መዝገብ ተካተዋል።";
+    } catch (e) {
+      $("exportStatus").hidden = false;
+      $("exportStatus").className = "msg err";
+      $("exportStatus").textContent = "ፋይሉን ማስቀመጥ አልተቻለም።";
+    }
+  }
 
   /* ---------- init ---------- */
   function onData(list, fromCache) {
     records = list; renderAll();
-    if (store.shared) setSync(!fromCache, fromCache ? "በመጫን ላይ…" : "በጋራ ዳታቤዝ ተቀምጧል · " + list.length + " መዝገብ");
-    else setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ · " + list.length + " መዝገብ");
+    setSync(!fromCache, fromCache ? "በመጫን ላይ…" : "በጋራ ዳታቤዝ ተቀምጧል · " + list.length + " መዝገብ");
   }
   buildForm();
   $("form").addEventListener("submit", onSubmit);
@@ -935,6 +1000,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   $("finalBox").addEventListener("click", onFinalClick);
   $("cancelEditBtn").addEventListener("click", function () { resetForm(); showView("edit"); });
   $("exportBtn").addEventListener("click", exportXlsx);
+  $("exportMainBtn").addEventListener("click", onExportMainClick);
   document.querySelector("nav.tabs").addEventListener("click", function (e) { var b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
 
   store = makeLocalStore();
@@ -947,8 +1013,8 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
         var shared = makeDbStore(db), timer = setTimeout(function () { setSync(false, "ዳታቤዙን ማግኘት አልተቻለም፣ እየሞከረ ነው…"); }, 10000);
         store = shared;
         shared.subscribe(function (l, fc) { if (!fc) clearTimeout(timer); onData(l, fc); }, function () { clearTimeout(timer); setSync(false, "ዳታቤዙ አልተገናኘም"); });
-      } else setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ · " + records.length + " መዝገብ");
-    } catch (e) { setSync(false, "በዚህ አሳሽ ብቻ የተቀመጠ"); }
+      }
+    } catch (e) {}
     try {
       downloads = window.claude && await window.claude.use("downloads");
       if (downloads && window.XLSX) $("exportBtn").hidden = false;
