@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>የፖሊሲ ጥናት</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Amharic data-entry register for social media and cyber crime case files, 2012-2019 Ethiopian calendar. Pick an offense category, enter CR and PP numbers, victim category, number of defendants and decisions, then see yearly summary tables and export to Excel. Case register, prosecution statistics tool. Imports several Excel or CSV files at once (all sheets), removes duplicate CR and PP numbers and adds them as drafts.">
+<meta name="claude:search" content="Amharic data-entry register for social media and cyber crime case files, 2012-2019 Ethiopian calendar. Pick an offense category, enter CR and PP numbers, victim category, number of defendants and decisions, then see yearly summary tables and export to Excel. Case register, prosecution statistics tool.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -154,8 +154,17 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 .import input[type=file] { font: inherit; max-width: 100%; }
 @media (max-width: 560px) { header.top h1 { font-size: 1.3rem; } .step { padding: 14px; } }
 @media (prefers-reduced-motion: no-preference) { .opt span { transition: border-color .12s, background .12s; } }
-</style>
 
+.identity-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:.84rem; color:var(--muted); }
+.identity-bar strong { color:var(--ink); }
+.identity-modal { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.55); display:grid; place-items:center; padding:20px; overflow-y:auto; }
+.identity-modal[hidden] { display:none; }
+.identity-card { width:min(420px,100%); max-height:calc(100vh - 40px); overflow-y:auto; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:20px; box-shadow:0 18px 50px rgba(0,0,0,.25); }
+.identity-card h2 { margin:0 0 6px; }.identity-card p { margin:0 0 14px; color:var(--muted); }
+.metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
+.metric { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; }.metric span { display:block; color:var(--muted); font-size:.82rem; }.metric strong { display:block; font-size:1.35rem; margin-top:3px; }
+
+</style>
 <div class="wrap">
   <header class="top">
     <div>
@@ -163,6 +172,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       <p>የማኅበራዊ ሚዲያ ወንጀሎች መዝገብ · 2012–2019 ዓ.ም</p>
     </div>
     <div class="sync" id="sync" role="status"><i></i><span id="syncText">በመጫን ላይ…</span></div>
+    <div class="identity-bar" id="collectorBar"><span>የገባ መለያ፡</span><strong id="collectorDisplay">—</strong><button type="button" class="btn small ghost" id="collectorChange">መለያ ቀይር</button></div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="ክፍሎች">
@@ -171,6 +181,8 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     <button role="tab" id="tab-edit" aria-selected="false" data-view="edit">አርትዕ</button>
     <button role="tab" id="tab-final" aria-selected="false" data-view="final">የመጨረሻ ዳታ<span class="count" id="finalBadge">0</span></button>
     <button role="tab" id="tab-tables" aria-selected="false" data-view="tables">ሠንጠረዦች</button>
+    <button role="tab" id="tab-history" aria-selected="false" data-view="history">ማሻሻያ ታሪክ</button>
+    <button role="tab" id="tab-collectors" aria-selected="false" data-view="collectors">የሰብሳቢዎች ማነፃፀሪያ</button>
     <button role="tab" id="tab-export" aria-selected="false" data-view="export">ወደ Excel ላክ</button>
   </nav>
 
@@ -348,6 +360,17 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     </div>
   </section>
 
+  <section class="view" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <p class="lead">ማን መቼ መዝገብ እንዳስገባ ወይም እንዳሻሻለ ይመልከቱ።</p>
+    <div class="scroll" id="historyBox"></div>
+  </section>
+
+  <section class="view" id="view-collectors" role="tabpanel" aria-labelledby="tab-collectors" hidden>
+    <p class="lead">የእያንዳንዱ መለያ ያስገባቸውን እና ያሻሻላቸውን መዝገቦች ብዛት። ሁሉም መለያዎች ሁሉንም መዝገቦች ማየት ይችላሉ።</p>
+    <p class="lead" id="collectorNote"></p>
+    <div class="scroll" id="collectorStats"></div>
+  </section>
+
   <!-- EXPORT -->
   <section class="view" id="view-export" role="tabpanel" aria-labelledby="tab-export" hidden>
     <div class="step">
@@ -369,6 +392,26 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       </ul>
     </div>
   </section>
+</div>
+
+<div class="identity-modal" id="identityModal" role="dialog" aria-modal="true" aria-labelledby="identityTitle">
+  <div class="identity-card">
+    <h2 id="identityTitle">እንደ ማን መግባት ይፈልጋሉ?</h2>
+    <p>መለያ ይምረጡ። ይህ ምርጫ የመዝገብ ማንነትን ለመከታተል ብቻ ነው፤ በይለፍ ቃል የተጠበቀ ማረጋገጫ አይደለም። ሁሉም መለያዎች ሁሉንም መረጃ ያያሉ።</p>
+    <label class="f" for="accountSelect">መለያ
+      <select id="accountSelect">
+        <option value="admin">1. Admin</option>
+        <option value="encoder1">2. Data Encoder 1</option>
+        <option value="encoder2">3. Data Encoder 2</option>
+        <option value="encoder3">4. Data Encoder 3</option>
+        <option value="encoder4">5. Data Encoder 4</option>
+        <option value="encoder5">6. Data Encoder 5</option>
+        <option value="encoder6">7. Data Encoder 6</option>
+      </select>
+    </label>
+    <div id="accountError" class="msg err" role="alert" hidden style="margin-top:10px"></div>
+    <div class="bar" style="margin-top:12px"><button type="button" class="btn" id="accountContinue">መግባት</button></div>
+  </div>
 </div>
 
 <script>
@@ -515,6 +558,16 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   var records = [];
   var editingId = null;
   var store = null;
+  var currentAccountId = "";
+  var ACCOUNTS = [
+    { id: "admin", name: "Admin" },
+    { id: "encoder1", name: "Data Encoder 1" },
+    { id: "encoder2", name: "Data Encoder 2" },
+    { id: "encoder3", name: "Data Encoder 3" },
+    { id: "encoder4", name: "Data Encoder 4" },
+    { id: "encoder5", name: "Data Encoder 5" },
+    { id: "encoder6", name: "Data Encoder 6" }
+  ];
 
   /* ---------- storage: shared db, with a local fallback ---------- */
   function makeLocalStore() {
@@ -555,6 +608,31 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     };
   }
   function setSync(ok, text) { $("sync").className = "sync" + (ok ? " ok" : ""); $("syncText").textContent = text; }
+  function accountName(id) {
+    var account = ACCOUNTS.filter(function (a) { return a.id === id; })[0];
+    return account ? account.name : "—";
+  }
+  function addActivity(previous, action, at) {
+    var activity = previous && Array.isArray(previous.activity) ? previous.activity.slice() : [];
+    activity.push({ action: action, accountId: currentAccountId, at: at });
+    return activity;
+  }
+  function openAccountPicker() {
+    $("accountSelect").value = currentAccountId || "admin";
+    $("accountError").hidden = true;
+    $("identityModal").hidden = false;
+  }
+  function selectAccount() {
+    var selected = $("accountSelect").value;
+    if (!ACCOUNTS.some(function (a) { return a.id === selected; })) {
+      $("accountError").textContent = "እባክዎ ከዝርዝሩ ውስጥ መለያ ይምረጡ።";
+      $("accountError").hidden = false;
+      return;
+    }
+    currentAccountId = selected;
+    $("collectorDisplay").textContent = accountName(selected);
+    $("identityModal").hidden = true;
+  }
 
   /* ---------- form construction ---------- */
   function optHtml(type, name, o, extra) {
@@ -625,7 +703,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       if (Object.prototype.hasOwnProperty.call(victimCounts, key)) $("childCount_" + o.id).value = victimCounts[key] == null ? "" : victimCounts[key];
     });
     $("defendants").value = r.defendants == null ? "" : r.defendants;
-    (r.decisions || []).forEach(function (d) { var e = document.querySelector('input[name="decision"][value="' + d + '"]'); if (e) e.checked = true; });
+    (r.decisions || []).forEach(function (d) { setChecked("decision", d); });
     $("convicted").value = r.convicted || 0; $("acquitted").value = r.acquitted || 0;
     (r.stages || []).forEach(function (v) { var e = document.querySelector('input[name="stage"][value="' + v + '"]'); if (e) e.checked = true; });
     Object.keys(r.court || {}).forEach(function (id) { var e = document.querySelector('input[name="court"][value="' + id + '"]'); if (e) { e.checked = true; $("cd_" + id).value = r.court[id] || ""; } });
@@ -669,7 +747,9 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   function isFinal(r) { return r.status === "final" || (r.status == null && !isIncomplete(r)); }
   function setStatus(id, status, msgId) {
     var r = records.filter(function (x) { return x.id === id; })[0]; if (!r) return;
-    var d = Object.assign({}, r); delete d.id; d.status = status; d.updatedAt = new Date().toISOString();
+    if (!currentAccountId) { openAccountPicker(); return; }
+    var d = Object.assign({}, r), now = new Date().toISOString(); delete d.id;
+    d.status = status; d.updatedAt = now; d.updatedBy = currentAccountId; d.activity = addActivity(r, "edited", now);
     var m = $(msgId), who = "CR " + (r.cr || "—") + " · PP " + (r.pp || "—");
     store.save(id, d).then(function () { m.hidden = false; m.className = "msg ok"; m.textContent = who + (status === "final" ? " ወደ መጨረሻ ዳታ ተልኳል።" : " ወደ ረቂቅ ተመልሷል።"); })
       .catch(function () { m.hidden = false; m.className = "msg err"; m.textContent = "መቀየር አልተቻለም።"; });
@@ -677,6 +757,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 
   function onSubmit(ev) { ev.preventDefault(); saveRecord(true); }
   function saveRecord(asFinal) {
+    if (!currentAccountId) { openAccountPicker(); return; }
     var offense = radioVal("offense"), year = toInt($("year").value), cr = $("cr").value.trim(), pp = $("pp").value.trim();
     var victimCounts = readVictimCounts(), victimSelected = checkedVals("victim"), childSelected = checkedVals("childSex"), defendants = toInt($("defendants").value);
     var decisions = checkedVals("decision");
@@ -706,6 +787,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 
     var id = editingId || ("c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
     var prev = records.filter(function (r) { return r.id === editingId; })[0];
+    var now = new Date().toISOString();
     var data = {
       offense: offense, year: year || "", cr: cr, pp: pp, victims: victimSelected, childSexes: childSelected, victimCounts: victimCounts,
       defendants: isNaN(defendants) ? null : defendants, decisions: decisions, convicted: convicted, acquitted: acquitted,
@@ -713,7 +795,9 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       stages: st.stages, hearing: st.hearing, court: st.court,
       status: asFinal ? "final" : "draft", source: (prev && prev.source) || "",
       xOffense: (prev && prev.xOffense) || "", xDecision: (prev && prev.xDecision) || "", xOther: (prev && prev.xOther) || "",
-      createdAt: prev && prev.createdAt ? prev.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString()
+      createdAt: prev && prev.createdAt ? prev.createdAt : now, updatedAt: now,
+      createdBy: prev && prev.createdBy ? prev.createdBy : (prev ? "" : currentAccountId),
+      updatedBy: currentAccountId, activity: addActivity(prev, prev ? "edited" : "created", now)
     };
     var dup = records.some(function (r) { return r.id !== id && ((cr && r.cr === cr) || (pp && r.pp === pp)); });
     $("saveBtn").disabled = true; $("draftBtn").disabled = true;
@@ -850,6 +934,55 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var r = records.filter(function (x) { return x.id === b.dataset.edit; })[0]; if (r) loadForRecord(r);
   }
 
+  function getActivityEvents(r) {
+    if (Array.isArray(r.activity) && r.activity.length) return r.activity;
+    var events = [];
+    if (r.createdBy) events.push({ action: "created", accountId: r.createdBy, at: r.createdAt });
+    if (r.updatedBy && r.updatedBy !== r.createdBy) events.push({ action: "edited", accountId: r.updatedBy, at: r.updatedAt });
+    return events;
+  }
+  function allActivityEvents() {
+    var events = [];
+    records.forEach(function (r) {
+      getActivityEvents(r).forEach(function (event) {
+        events.push({ action: event.action, accountId: event.accountId, at: event.at, cr: r.cr, pp: r.pp, recordId: r.id });
+      });
+    });
+    return events.sort(function (a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
+  }
+  function renderHistory() {
+    var events = allActivityEvents();
+    $("historyBox").innerHTML = events.length
+      ? "<table><thead><tr><th>ቀን</th><th>መለያ</th><th>ድርጊት</th><th>CR</th><th>PP</th></tr></thead><tbody>" +
+        events.map(function (event) {
+          var date = event.at ? new Date(event.at) : null;
+          var dateText = date && !isNaN(date.getTime()) ? date.toLocaleString() : "—";
+          return "<tr><td>" + esc(dateText) + "</td><td>" + esc(accountName(event.accountId)) + "</td><td>" + (event.action === "created" ? "መዝገብ ጨመረ" : "መዝገብ አሻሻለ") + "</td><td>" + esc(event.cr || "—") + "</td><td>" + esc(event.pp || "—") + "</td></tr>";
+        }).join("") + "</tbody></table>"
+      : '<div class="empty"><b>የእንቅስቃሴ ታሪክ የለም</b>ከመለያ ጋር የተያያዘ አዲስ ማስገባት ወይም ማሻሻያ ሲደረግ እዚህ ይታያል።</div>';
+  }
+  function renderCollectors() {
+    var counts = {};
+    ACCOUNTS.forEach(function (account) { counts[account.id] = { added: 0, edited: 0 }; });
+    var events = allActivityEvents();
+    events.forEach(function (event) {
+      if (!counts[event.accountId]) return;
+      if (event.action === "created") counts[event.accountId].added++;
+      else counts[event.accountId].edited++;
+    });
+    var attributedIds = {};
+    events.forEach(function (event) { if (counts[event.accountId]) attributedIds[event.recordId] = true; });
+    var untracked = records.filter(function (r) { return !attributedIds[r.id]; }).length;
+    $("collectorNote").textContent = untracked
+      ? untracked + " መዝገቦች ከመለያ ክትትል በፊት ስለገቡ በተጠቃሚዎች መካከል ሊመደቡ አይችሉም።"
+      : "ሁሉም መዝገቦች በመለያ ተመዝግበዋል።";
+    $("collectorStats").innerHTML = "<table><thead><tr><th>መለያ</th><th class=\"n\">ያስገባ</th><th class=\"n\">ያሻሻለ</th><th class=\"n\">ጠቅላላ እንቅስቃሴ</th></tr></thead><tbody>" +
+      ACCOUNTS.map(function (account) {
+        var count = counts[account.id];
+        return "<tr><td>" + esc(account.name) + "</td><td class=\"n\">" + count.added + "</td><td class=\"n\">" + count.edited + "</td><td class=\"n\">" + (count.added + count.edited) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+
   /* ---------- Excel / CSV import (many files, every sheet) ---------- */
   var xl = { sheets: [] };
   var normKey = function (s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase(); };
@@ -913,13 +1046,13 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var yc = YEARS.map(function (y) { var c = a.add.filter(function (r) { return r.year === y; }).length; return c ? '<span class="chip">' + y + ': ' + c + '</span> ' : ''; }).join("");
     var blank = a.add.filter(function (r) { return !r.year; }).length;
     var det = function (title, count, html) { return count ? '<details style="margin-bottom:10px"><summary>' + title + ' (' + count + ')</summary>' + html + '</details>' : ''; };
-    box.innerHTML = '<p style="margin:0 0 8px"><span class="chip">ፋይሎች/ሉሆች ' + xl.sheets.length + '</span> <span class="chip">ረድፎች ' + a.rows + '</span> <span class="chip w">በፋይሎቹ ውስጥ ድርብ ' + a.dupFile.length + '</span> <span class="chip w">አስቀድሞ በመዝገቡ ያሉ ' + a.dupApp + '</span> <span class="chip g">የሚገቡ አዲስ ' + a.add.length + '</span></p>' +
+    box.innerHTML = '<p style="margin:0 0 8px"><span class="chip">ፋይሎች/ሉሆች ' + xl.sheets.length + '</span> <span class="chip">ረድፎች ' + a.rows + '</span> <span class="chip w">በፋይሎቹ ውስጥ ድርብ ' + a.dupFile.length + '</span> <span class="chip w">አስቀድሞ በመዝገቡ ያሉ ' + a.dupApp + '</span> <span class="chip g">የሚገባ አዲስ ' + a.add.length + '</span></p>' +
       '<p style="margin:0 0 12px;font-size:.88rem">ዓመት፦ ' + (yc || '—') + (blank ? ' <span class="chip w">ዓመት የሌላቸው ' + blank + '</span>' : '') + (a.fromName ? ' <span class="chip">ከፋይል ስም የተወሰደ ' + a.fromName + '</span>' : '') + '</p>' +
       det('ሉሆች', a.parts.length, tableOf(['ፋይል', 'ሉህ', 'ረድፎች'], a.parts.map(function (p) { return [p.file, p.sheet, p.rows]; }))) +
       det('የተወገዱ ድርብ ረድፎች', a.dupFile.length, tableOf(['ፋይል', 'ሉህ', 'ረድፍ', 'CR', 'PP'], a.dupFile.slice(0, 60).map(function (d) { return [d.file, d.sheet, d.row, d.cr, d.pp]; }))) +
       det('ቁጥር የሌላቸው የተዘለሉ ረድፎች', a.skipped.length, tableOf(['ፋይል', 'ሉህ', 'ረድፍ', 'CR', 'PP'], a.skipped.slice(0, 60).map(function (d) { return [d.file, d.sheet, d.row, d.cr, d.pp]; })));
     $("xlGo").disabled = !a.add.length;
-    $("xlGo").textContent = a.add.length ? a.add.length + " አዲስ መዝገብ ወደ ረቂቅ አስገባ" : "የሚገባ አዲስ መዝገብ የለም";
+    $("xlGo").textContent = a.add.length ? a.add.length + " አዲስ መዝገብ ወደ ረቂቅ አስቀምጥ" : "የሚገባ አዲስ መዝገብ የለም";
   }
   function readOne(f) {
     return new Promise(function (res) {
@@ -947,19 +1080,21 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     });
   }
   function runImport() {
+    if (!currentAccountId) { openAccountPicker(); return; }
     var a = analyzeImport(); if (!a.add.length) return;
     var i = 0, fail = 0, total = a.add.length, stamp = Date.now().toString(36);
     $("xlGo").disabled = true;
     (function next() {
       if (i >= total) {
-        xlSay(fail ? "warn" : "ok", (total - fail) + " መዝገቦች ወደ «የተመዘገቡ (ረቂቅ)» ገብተዋል" + (fail ? "፤ " + fail + " አልገቡም" : "") + "። የቀሩትን ዝርዝሮች ለመሙላት «አርትዕ» ክፍልን ይክፈቱ።");
+        xlSay(fail ? "warn" : "ok", (total - fail) + " መዝገቦች ወደ «የተመዘገቡ (ረቂቅ)» ገብተዋል" + (fail ? "፤ " + fail + " አልገቡም" : "") + "። የቀሩትን ዝርዝሽ ለመሙላት «አርትዕ» ክፍልን ይክፈቱ።");
         $("xlFile").value = ""; $("xlMap").hidden = true; xl.sheets = []; return;
       }
       var r = a.add[i++], now = new Date().toISOString();
       $("xlMsg").hidden = false; $("xlMsg").className = "msg ok"; $("xlMsg").textContent = "እየገባ ነው… " + i + " / " + total;
       store.save("x" + stamp + i + Math.random().toString(36).slice(2, 5), {
         offense: "", year: r.year, cr: r.cr, pp: r.pp, victims: [], childSexes: [], victimCounts: {}, defendants: null, decisions: [], convicted: 0, acquitted: 0,
-        source: "excel", status: "draft", xOffense: r.xOffense || "", xDecision: r.xDecision || "", xOther: r.xOther || "", createdAt: now, updatedAt: now
+        source: "excel", status: "draft", xOffense: r.xOffense || "", xDecision: r.xDecision || "", xOther: r.xOther || "", createdAt: now, updatedAt: now,
+        createdBy: currentAccountId, updatedBy: currentAccountId, activity: addActivity(null, "created", now)
       }).catch(function () { fail++; }).then(next);
     })();
   }
@@ -989,7 +1124,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   /* ---------- views ---------- */
   function showView(name) {
     if (name !== "edit" && editingId) resetForm();
-    ["entry", "list", "edit", "final", "tables", "export"].forEach(function (v) {
+    ["entry", "list", "edit", "final", "tables", "history", "collectors", "export"].forEach(function (v) {
       $("view-" + v).hidden = v !== name; $("tab-" + v).setAttribute("aria-selected", v === name ? "true" : "false");
     });
     if (name !== "edit") $("editMsg").hidden = true;
@@ -997,9 +1132,14 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     if (name === "edit") renderPicker();
     if (name === "final") { $("finalMsg").hidden = true; renderFinal(); }
     if (name === "list") $("listMsg").hidden = true;
+    if (name === "history") renderHistory();
+    if (name === "collectors") renderCollectors();
     if (name === "export") { $("exportStatus").hidden = true; $("exportMainMsg").textContent = ""; }
   }
-  function renderAll() { renderList(); renderPicker(); renderFinal(); if (!$("view-tables").hidden) renderTables(); }
+  function renderAll() {
+    renderList(); renderPicker(); renderFinal(); renderHistory(); renderCollectors();
+    if (!$("view-tables").hidden) renderTables();
+  }
 
   /* ---------- export ---------- */
   var downloads = null;
@@ -1087,6 +1227,9 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   $("fnSearch").addEventListener("input", renderFinal);
   $("finalBox").addEventListener("click", onFinalClick);
   $("cancelEditBtn").addEventListener("click", function () { resetForm(); showView("edit"); });
+  $("accountContinue").addEventListener("click", selectAccount);
+  $("collectorChange").addEventListener("click", openAccountPicker);
+  $("accountSelect").addEventListener("change", function () { $("accountError").hidden = true; });
   $("exportBtn").addEventListener("click", exportXlsx);
   $("exportMainBtn").addEventListener("click", onExportMainClick);
   document.querySelector("nav.tabs").addEventListener("click", function (e) { var b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
