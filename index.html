@@ -182,7 +182,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     <form id="form" autocomplete="off" novalidate>
 
       <div class="step">
-        <h2><span class="tag">ደረጃ 1 · Step 1</span> የወንጀል ዓይነት ይምረጡ <span class="hint">Select Offense Category — 10 Types (ሠንጠረዥ 1)</span></h2>
+        <h2><span class="tag">ደረጃ 1 · Step 1</span> የወንጀል ዓይነት ይምረጡ <span class="hint">Select Offense Category — 11 Types (ሠንጠረዥ 1)</span></h2>
         <div class="opts" id="offenseOpts"></div>
         <div class="sub" id="platformSub" hidden>
           <p>የማህበራዊ ሚዲያ መድረክ ይምረጡ (ከአንድ በላይ መምረጥ ይቻላል)</p>
@@ -380,12 +380,13 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     { id: "o2", n: "2", t: "የጥላቻ ንግግር" },
     { id: "o3", n: "3", t: "ሴክስቶርሽን (የኮምፒውተር ወንጀሎች አዋጅ አንቀጽ 13 (1) " },
     { id: "o4", n: "4", t: "የሕፃናት ኦንላይን ግሩሚንግ (Online Grooming)(የኮምፒውተር ወንጀሎች አዋጅ አንቀጽ 12 (2)" },
-    { id: "o5", n: "5", t: "የሕፃናት ወሲባዊ ይዘት (CSAM)" },
+    { id: "o5", n: "5", t: "የሕፃናት ወሲባዊ ይዘት'የኮምፒውተር ወንጀሎች አዋጅ አንቀጽ 12 (1)' (CSAM)" },
     { id: "o6", n: "6", t: "የሳይበር ትንኮሳና ማስፈራራት" },
     { id: "o7", n: "7", t: "በኮምፒውተር ስርዓት አማካኝነት የሚፈጸም የማታለል ወንጀል (የኮምፒውተር ወንጀሎች አዋጅ አንቀጽ 10)", s: "የሳይበር/ፋይናንስ ማጭበርበር" },
     { id: "o8", n: "8", t: "ማህበራዊ ሚዲያን በመጠቀም ስም ማጥፋት" },
     { id: "o9", n: "9", t: " በማህበራዊ ሚዲያ አማካኝነት ሽብር መፍጠር/ማነሳሳት/ድጋፍ ማድረግ" },
-    { id: "o10", n: "10", t: "በማህበራዊ ሚዲያ አማካኝነት ሁከትና ብጥብጥ መፍጠር/ማነሳሳት" }
+    { id: "o10", n: "10", t: "በማህበራዊ ሚዲያ አማካኝነት ሁከትና ብጥብጥ መፍጠር/ማነሳሳት" },
+    { id: "o11", n: "11", t: "ሀሰተኛ መረጃ ስርጭት (disinformation)" }
   ];
   var VICTIMS = [
     { id: "child", n: "1", t: "ሕፃናት" },
@@ -806,7 +807,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     }).sort(function (a, b) { return (b.year - a.year) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
     if (!rows.length) {
       $("listBox").innerHTML = records.length
-        ? '<div class="empty"><b>ምንም ረቂቅ መዝገብ የለም</b>ማጣሪያውን ይቀይሩ፣ ወይም አዲስ መዝገብ ያስገቡ።</div>'
+        ? '<div class="empty"><b>ምንም ረቂቅ መዝገብ የለም</b>ማጣሪያውን ይቀይሩ፣ ወይም አዲስ መዝገብ ያስቀምጡ።</div>'
         : '<div class="empty"><b>እስካሁን ምንም መዝገብ አልገባም</b>«መዝገብ ማስገቢያ» ክፍል ውስጥ መዝገብ ያስገቡ ወይም ከ Excel ያስገቡ። ሠንጠረዦቹ ከ«የመጨረሻ ዳታ» ይሞላሉ።</div>';
       return;
     }
