@@ -355,7 +355,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     </div>
     <div class="tbl-block">
       <h3>ሠንጠረዥ 4፡ ዓመታዊ የክስ መዛግብት እና የውሳኔ ሁኔታ</h3>
-      <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ እና 943 የተመረጉባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የአምስቱ የውሳኔ አምዶች ድምር ነው።</p>
+      <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ፣ 943፣ 38(ሐ) እና በእርቅ የተመረጡባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የሰባቱ የውሳኔ አምዶች ድምር ነው።</p>
       <div class="scroll" id="t4"></div>
     </div>
   </section>
@@ -446,7 +446,9 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     { id: "charge", n: "1", t: "ክስ" },
     { id: "a", n: "2", t: "42/1/ሀ" },
     { id: "b", n: "3", t: "42/1/ለ" },
-    { id: "c", n: "4", t: "943" }
+    { id: "c", n: "4", t: "943" },
+    { id: "d", n: "5", t: "38(ሐ)" },
+    { id: "e", n: "6", t: "በእርቅ" }
   ];
   var VCOLS = [
     { k: "child_male", t: "ሕፃናት · ወንድ" }, { k: "child_female", t: "ሕፃናት · ሴት" },
@@ -826,7 +828,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     OFFENSES.forEach(function (o) { t1[o.id] = zeroRow(YEARS); });
     YEARS.forEach(function (y) {
       t2[y] = zeroRow(VCOLS.map(function (c) { return c.k; }));
-      t4[y] = { files: 0, defendants: 0, convicted: 0, acquitted: 0, a: 0, b: 0, c: 0 };
+      t4[y] = { files: 0, defendants: 0, convicted: 0, acquitted: 0, a: 0, b: 0, c: 0, d: 0, e: 0 };
     });
     records.forEach(function (r) {
       if (!isFinal(r) || YEARS.indexOf(r.year) < 0) return;
@@ -837,6 +839,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       var d = r.decisions || [];
       if (d.indexOf("charge") >= 0) { x.convicted += r.convicted || 0; x.acquitted += r.acquitted || 0; }
       if (d.indexOf("a") >= 0) x.a++; if (d.indexOf("b") >= 0) x.b++; if (d.indexOf("c") >= 0) x.c++;
+      if (d.indexOf("d") >= 0) x.d++; if (d.indexOf("e") >= 0) x.e++;
     });
     return { t1: t1, t2: t2, t4: t4 };
   }
@@ -858,14 +861,14 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var ct = VCOLS.map(function (c) { return sum(YEARS.map(function (y) { return T.t2[y][c.k]; })); });
     m2.push(["ጠቅላላ ድምር"].concat(ct, [sum(ct)]));
 
-    var h4 = ["ዓመተ ምሕረት", "የተከፈቱ መዛግብት", "የተከሳሾች ብዛት", "ጥፋተኛ ተብለው የተቀጡ", "በነጻ የተሰናበቱ", "42/1/ሀ", "42/1/ለ", "943", "ጠቅላላ ድምር"];
-    var m4 = [h4], cols = [[], [], [], [], [], [], []];
+    var h4 = ["ዓመተ ምሕረት", "የተከፈቱ መዛግብት", "የተከሳሾች ብዛት", "ጥፋተኛ ተብለው የተቀጡ", "በነጻ የተሰናበቱ", "42/1/ሀ", "42/1/ለ", "943", "38(ሐ)", "በእርቅ", "ጠቅላላ ድምር"];
+    var m4 = [h4], cols = [[], [], [], [], [], [], [], [], []];
     YEARS.forEach(function (y) {
-      var x = T.t4[y], v = [x.files, x.defendants, x.convicted, x.acquitted, x.a, x.b, x.c];
+      var x = T.t4[y], v = [x.files, x.defendants, x.convicted, x.acquitted, x.a, x.b, x.c, x.d, x.e];
       v.forEach(function (n, i) { cols[i].push(n); });
-      m4.push([y + " ዓ.ም"].concat(v, [x.convicted + x.acquitted + x.a + x.b + x.c]));
+      m4.push([y + " ዓ.ም"].concat(v, [x.convicted + x.acquitted + x.a + x.b + x.c + x.d + x.e]));
     });
-    var tv = cols.map(sum); m4.push(["ጠቅላላ ድምር"].concat(tv, [tv[2] + tv[3] + tv[4] + tv[5] + tv[6]]));
+    var tv = cols.map(sum); m4.push(["ጠቅላላ ድምር"].concat(tv, [tv[2] + tv[3] + tv[4] + tv[5] + tv[6] + tv[7] + tv[8]]));
     return { m1: m1, m2: m2, m4: m4 };
   }
   function matrixHtml(m, opts) {
