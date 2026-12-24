@@ -163,6 +163,8 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 .identity-card h2 { margin:0 0 6px; }.identity-card p { margin:0 0 14px; color:var(--muted); }
 .metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
 .metric { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; }.metric span { display:block; color:var(--muted); font-size:.82rem; }.metric strong { display:block; font-size:1.35rem; margin-top:3px; }
+.analysis-block h2 { margin:0 0 6px; font-size:1.02rem; }
+.analysis-block p { margin:0 0 10px; color:var(--muted); font-size:.86rem; }
 
 </style>
 <div class="wrap">
@@ -181,6 +183,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     <button role="tab" id="tab-edit" aria-selected="false" data-view="edit">አርትዕ</button>
     <button role="tab" id="tab-final" aria-selected="false" data-view="final">የመጨረሻ ዳታ<span class="count" id="finalBadge">0</span></button>
     <button role="tab" id="tab-tables" aria-selected="false" data-view="tables">ሠንጠረዦች</button>
+    <button role="tab" id="tab-analysis" aria-selected="false" data-view="analysis">ትንተና</button>
     <button role="tab" id="tab-history" aria-selected="false" data-view="history">ማሻሻያ ታሪክ</button>
     <button role="tab" id="tab-collectors" aria-selected="false" data-view="collectors">የሰብሳቢዎች ማነፃፀሪያ</button>
     <button role="tab" id="tab-export" aria-selected="false" data-view="export">ወደ Excel ላክ</button>
@@ -358,6 +361,12 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
       <p>መዛግብትና ተከሳሾች በ«የመጨረሻ ዳታ» ውስጥ ከገቡ መዛግብት ብቻ ይቆጠራሉ (ረቂቆች አይካተቱም)። «ጥፋተኛ» እና «በነጻ» ከክስ መዛግብት ብቻ ይደመራሉ። 42/1/ሀ፣ 42/1/ለ፣ 943፣ 38(ሐ) እና በእርቅ የተመረጡባቸው መዛግብት ብዛት ነው። ጠቅላላ ድምር የሰባቱ የውሳኔ አምዶች ድምር ነው።</p>
       <div class="scroll" id="t4"></div>
     </div>
+  </section>
+
+  <section class="view" id="view-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+    <p class="lead">በ2012–2018 ዓ.ም የመጨረሻ ዳታ መዝገቦች ላይ የተመሠረተ ትንተና። ረቂቆችና የ2019 ዓ.ም መዝገቦች አልተካተቱም። ውጤቶቹ ከተሞሉት መረጃዎች ብቻ ይሰላሉ።</p>
+    <div class="metric-grid" id="analysisSummary"></div>
+    <div id="analysisContent"></div>
   </section>
 
   <section class="view" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
@@ -889,6 +898,192 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     return M;
   }
 
+  /* ---------- 2012-2018 analysis ---------- */
+  var ANALYSIS_YEARS = YEARS.slice(0, 7);
+  function analysisTable(headers, rows) {
+    return '<div class="scroll"><table><thead><tr>' +
+      headers.map(function (h, i) { return '<th' + (i ? ' class="n"' : '') + '>' + esc(h) + '</th>'; }).join("") +
+      '</tr></thead><tbody>' + rows.map(function (row) {
+        return '<tr>' + row.map(function (cell, i) { return '<td' + (i ? ' class="n"' : '') + '>' + esc(cell) + '</td>'; }).join("") + '</tr>';
+      }).join("") + '</tbody></table></div>';
+  }
+  function analysisPanel(title, note, table) {
+    return '<div class="step analysis-block"><h2>' + esc(title) + '</h2><p>' + esc(note) + '</p>' + table + '</div>';
+  }
+  function analysisPct(value, total) {
+    return total ? (value * 100 / total).toFixed(1) + "%" : "—";
+  }
+  function renderAnalysis() {
+    var rows = records.filter(function (r) { return isFinal(r) && ANALYSIS_YEARS.indexOf(Number(r.year)) >= 0; });
+    var byYear = {}, offenseTotals = {}, offenseYear = {};
+    ANALYSIS_YEARS.forEach(function (year) { byYear[year] = 0; });
+    OFFENSES.forEach(function (offense) {
+      offenseTotals[offense.id] = 0;
+      offenseYear[offense.id] = {};
+      ANALYSIS_YEARS.forEach(function (year) { offenseYear[offense.id][year] = 0; });
+    });
+    var platformTotals = {}, platformYear = {};
+    PLATFORMS.forEach(function (platform) {
+      platformTotals[platform.id] = 0;
+      platformYear[platform.id] = {};
+      ANALYSIS_YEARS.forEach(function (year) { platformYear[platform.id][year] = 0; });
+    });
+    var victimTotals = {}, victimYear = {};
+    VCOLS.forEach(function (victim) {
+      victimTotals[victim.k] = 0;
+      victimYear[victim.k] = {};
+      ANALYSIS_YEARS.forEach(function (year) { victimYear[victim.k][year] = 0; });
+    });
+    rows.forEach(function (record) {
+      var year = Number(record.year);
+      byYear[year]++;
+      if (offenseTotals[record.offense] != null) {
+        offenseTotals[record.offense]++;
+        offenseYear[record.offense][year]++;
+      }
+      (record.platforms || []).forEach(function (id) {
+        if (platformTotals[id] == null) return;
+        platformTotals[id]++;
+        platformYear[id][year]++;
+      });
+      var counts = victimCountsForRecord(record);
+      Object.keys(counts).forEach(function (key) {
+        if (victimTotals[key] == null) return;
+        var count = Number(counts[key]) || 0;
+        victimTotals[key] += count;
+        victimYear[key][year] += count;
+      });
+    });
+    var overallCases = rows.length, totalVictims = sum(VCOLS.map(function (v) { return victimTotals[v.k]; }));
+    var totalDefendants = sum(rows.map(function (r) { return Number(r.defendants) || 0; }));
+    $("analysisSummary").innerHTML =
+      '<div class="metric"><span>የመጨረሻ መዝገቦች (2012–2018)</span><strong>' + overallCases + '</strong></div>' +
+      '<div class="metric"><span>የተጎጂ ብዛት</span><strong>' + totalVictims + '</strong></div>' +
+      '<div class="metric"><span>ተከሳሾች / ተጠርጣሪዎች</span><strong>' + totalDefendants + '</strong></div>';
+
+    var offenseRows = OFFENSES.map(function (offense) {
+      var count = offenseTotals[offense.id];
+      return [offenseName(offense.id), count, analysisPct(count, overallCases), count ? "ተፈጽሞ ተመዝግቧል" : "አልተመዘገበም"];
+    });
+    var panels = [analysisPanel("1.1 የተመዘገቡና ያልተመዘገቡ የወንጀል አይነቶች",
+      "ዜሮ የመጨረሻ መዝገብ ያላቸው አይነቶች በዚህ የዳታ ስብስብ ውስጥ አልተመዘገቡም ማለት ነው፤ ይህ በእውነቱ አልተፈጸሙም የሚል ማረጋገጫ አይደለም።",
+      analysisTable(["የወንጀል አይነት", "መዝገቦች", "ከጠቅላላው %", "ሁኔታ"], offenseRows))];
+
+    var offenseYearRows = OFFENSES.map(function (offense) {
+      var total = offenseTotals[offense.id];
+      return [offenseName(offense.id)].concat(ANALYSIS_YEARS.map(function (year) {
+        return offenseYear[offense.id][year] + " (" + analysisPct(offenseYear[offense.id][year], byYear[year]) + ")";
+      }), [total + " (" + analysisPct(total, overallCases) + ")"]);
+    });
+    panels.push(analysisPanel("1.2 የወንጀል አይነቶች በየዓመቱ፣ ድምርና ፐርሰንት",
+      "በየዓመቱ ያለው ፐርሰንት የዚያን ዓመት የመጨረሻ መዝገቦች ድምር መሠረት ያደረገ ነው። የ7 ዓመት ፐርሰንቱ ከ2012–2018 ጠቅላላ መዝገቦች ላይ ይሰላል።",
+      analysisTable(["የወንጀል አይነት"].concat(ANALYSIS_YEARS.map(String), ["የ7 ዓመት ድምር"]), offenseYearRows)));
+
+    var changeYears = ANALYSIS_YEARS.slice(1);
+    function changeText(current, previous) {
+      var difference = current - previous;
+      if (!previous) return difference > 0 ? "+" + difference + " (አዲስ)" : "0 (—)";
+      return (difference > 0 ? "+" : "") + difference + " (" + (difference > 0 ? "+" : "") + (difference * 100 / previous).toFixed(1) + "%)";
+    }
+    function overallTrend(first, last) {
+      if (first === last) return first ? "ሳይቀየር" : "በሁሉም ዓመታት ዜሮ";
+      if (!first) return "ከ0 ወደ " + last + " (አዲስ)";
+      var difference = last - first;
+      return (difference > 0 ? "ጨመረ +" : "ቀነሰ ") + Math.abs(difference) + " (" + (difference > 0 ? "+" : "") + (difference * 100 / first).toFixed(1) + "%)";
+    }
+    var trendRows = OFFENSES.map(function (offense) {
+      var series = ANALYSIS_YEARS.map(function (year) { return offenseYear[offense.id][year]; });
+      return [offenseName(offense.id), overallTrend(series[0], series[series.length - 1])].concat(changeYears.map(function (year) {
+        return changeText(offenseYear[offense.id][year], offenseYear[offense.id][year - 1]);
+      }));
+    });
+    panels.push(analysisPanel("1.3 የዓመት በዓመት የመጨመር / የመቀነስ አዝማሚያ",
+      "እያንዳንዱ ልዩነት ከቀደመው ዓመት ጋር ያለው የመዝገብ ብዛትና ፐርሰንት ነው። ቀደመው ዓመት ዜሮ ከሆነ ፐርሰንት አይሰላም። የመጨረሻው አጠቃላይ ለውጥ 2012ን ከ2018 ጋር ያነጻጽራል።",
+      analysisTable(["የወንጀል አይነት", "2012→2018", "2013−2012", "2014−2013", "2015−2014", "2016−2015", "2017−2016", "2018−2017"], trendRows)));
+
+    var sortedPlatforms = PLATFORMS.slice().sort(function (a, b) { return platformTotals[b.id] - platformTotals[a.id]; });
+    var platformRows = sortedPlatforms.map(function (platform, i) {
+      return [platform.t, platformTotals[platform.id] && i < 3 ? String(i + 1) : "—"].concat(ANALYSIS_YEARS.map(function (year) { return platformYear[platform.id][year]; }),
+        [platformTotals[platform.id], analysisPct(platformTotals[platform.id], overallCases)]);
+    });
+    panels.push(analysisPanel("1.4 የተጠቀሱ የማህበራዊ ሚዲያ መድረኮች (ከፍተኛ 3)",
+      "ደረጃው በ7 ዓመቱ የመድረክ ምርጫ የተመሠረተ ነው። በአንድ መዝገብ ብዙ መድረኮች ሊመረጡ ስለሚችሉ ቁጥሮቹ እርስ በርሳቸው አይገላለጡም፤ “ሌሎች” በአንድ ምድብ ተደምሯል።",
+      analysisTable(["መድረክ", "የ7 ዓመት ደረጃ"].concat(ANALYSIS_YEARS.map(String), ["የ7 ዓመት ድምር", "ከመዝገቦች %"]), platformRows)));
+
+    var sortedVictims = VCOLS.slice().sort(function (a, b) { return victimTotals[b.k] - victimTotals[a.k]; });
+    var victimRows = sortedVictims.map(function (victim, i) {
+      return [victim.t, victimTotals[victim.k] && i < 3 ? String(i + 1) : "—"].concat(ANALYSIS_YEARS.map(function (year) { return victimYear[victim.k][year]; }),
+        [victimTotals[victim.k], analysisPct(victimTotals[victim.k], totalVictims)]);
+    });
+    panels.push(analysisPanel("1.5 የተጎጂዎች ምድብ ደረጃ (ከፍተኛ 3)",
+      "ብዛቱ በመዝገቦች ውስጥ የገባውን የተጎጂ ቁጥር ይደምራል፤ ይህ የመዝገብ ብዛት አይደለም። የሕፃናት ሴትና ወንድ በተለያዩ ምድቦች ተቆጥረዋል።",
+      analysisTable(["የተጎጂ ምድብ", "የ7 ዓመት ደረጃ"].concat(ANALYSIS_YEARS.map(String), ["የ7 ዓመት ድምር", "ከተጎጂዎች %"]), victimRows)));
+
+    var terminated38 = rows.filter(function (r) { return (r.decisions || []).indexOf("d") >= 0; });
+    var withCourtDetail = terminated38.filter(function (r) {
+      return Object.keys(r.court || {}).some(function (id) { return !!r.court[id]; });
+    });
+    panels.push(analysisPanel("1.6 በ38(ሐ) የተመዘገቡ መዝገቦች",
+      "የተሟላ የዓ/ሕግ መመሪያ ተከትሎ መቅረቡንና ተገቢ ውሳኔ መሰጠቱን የሚመዘግብ የተለየ መረጃ በአሁኑ ስርዓት የለም። ሁለተኛው ቁጥር በ38(ሐ) መዝገቦች ውስጥ የፍርድ ቤት ዝርዝር የተሞላባቸውን ብቻ ያሳያል፤ የህግ ተገቢነትን አያረጋግጥም።",
+      analysisTable(["መለኪያ", "ብዛት", "የፐርሰንቱ መሠረት", "ፐርሰንት"], [
+        ["በ38(ሐ) የተመዘገቡ", terminated38.length, "ሁሉም መዝገቦች", analysisPct(terminated38.length, overallCases)],
+        ["የፍርድ ቤት ዝርዝር ያላቸው", withCourtDetail.length, "38(ሐ) መዝገቦች", analysisPct(withCourtDetail.length, terminated38.length)]
+      ])));
+
+    var charged = rows.filter(function (r) { return (r.decisions || []).indexOf("charge") >= 0; });
+    var chargedDefendants = sum(charged.map(function (r) { return Number(r.defendants) || 0; }));
+    var convicted = sum(charged.map(function (r) { return Number(r.convicted) || 0; }));
+    var acquitted = sum(charged.map(function (r) { return Number(r.acquitted) || 0; }));
+    var resolvedDefendants = convicted + acquitted;
+    var sentenceRows = COURT[0].items.map(function (item) {
+      var cases = charged.filter(function (r) { return r.court && Object.prototype.hasOwnProperty.call(r.court, item.id); }).length;
+      var detail = charged.filter(function (r) { return r.court && r.court[item.id]; }).length;
+      return [item.t, cases, detail];
+    });
+    panels.push(analysisPanel("1.7 ክስ፣ የቅጣት ውጤትና የተመዘገበ የቅጣት አይነት",
+      "የጥፋተኛና የነጻ ተብለው የተሰናበቱ ብዛቶች ከክስ መዝገቦች የተወሰዱ ናቸው። የውጤት ፐርሰንቱ የተመዘገበ ውጤት ካላቸው ተከሳሾች (ጥፋተኛ + ነጻ) ላይ ይሰላል፤ ያልተወሰኑ ተከሳሾች አይካተቱም።",
+      analysisTable(["መለኪያ", "ብዛት", "ፐርሰንት"], [
+        ["ክስ የተመሠረተባቸው መዝገቦች", charged.length, analysisPct(charged.length, overallCases)],
+        ["በክስ መዝገቦች ያሉ ተከሳሾች", chargedDefendants, analysisPct(chargedDefendants, totalDefendants)],
+        ["ጥፋተኛ የተባሉ", convicted, analysisPct(convicted, resolvedDefendants)],
+        ["ነጻ የተባሉ", acquitted, analysisPct(acquitted, resolvedDefendants)],
+        ["ውጤት የተመዘገበላቸው ተከሳሾች", resolvedDefendants, analysisPct(resolvedDefendants, chargedDefendants)]
+      ]) + analysisTable(["የቅጣት አይነት", "የተመረጠባቸው መዝገቦች", "ዝርዝር የተጻፈባቸው"], sentenceRows)));
+
+    panels.push(analysisPanel("1.8 የተጎጂዎችና የተከሳሾች ጠቅላላ ብዛት",
+      "ከ2012–2018 ዓ.ም የመጨረሻ መዝገቦች የተደመረ ነው። የተጎጂ ብዛት ባልተሞላባቸው መዝገቦች ምክንያት ከተመዘገበው በታች ሊሆን ይችላል።",
+      analysisTable(["መለኪያ", "ድምር"], [
+        ["የመጨረሻ መዝገቦች", overallCases],
+        ["የተጎጂዎች ብዛት", totalVictims],
+        ["የተከሳሾች / ተጠርጣሪዎች ብዛት", totalDefendants]
+      ])));
+
+    var closureDecisions = [
+      { id: "a", name: "42/1/ሀ" }, { id: "b", name: "42/1/ለ" },
+      { id: "e", name: "በእርቅ" }, { id: "c", name: "943" }
+    ];
+    var closureRows = closureDecisions.map(function (decision) {
+      var count = rows.filter(function (r) { return (r.decisions || []).indexOf(decision.id) >= 0; }).length;
+      return [decision.name, count, analysisPct(count, overallCases)];
+    });
+    panels.push(analysisPanel("1.9 በሕግ መሠረት የተቋረጡ መዝገቦች",
+      "ብዛቱ በውሳኔ ምርጫ የተመዘገቡ መዝገቦችን ያሳያል። አንድ መዝገብ ከአንድ በላይ ውሳኔ ሊኖረው ስለሚችል ምድቦቹ ሊደጋገሙ ይችላሉ።",
+      analysisTable(["የተቋረጠበት ምክንያት", "መዝገቦች", "ከጠቅላላ መዝገቦች %"], closureRows)));
+
+    var outcomeRows = [
+      ["ጥፋተኛ የተባሉ ተከሳሾች", convicted, analysisPct(convicted, resolvedDefendants), "ውጤት ከተመዘገበላቸው ተከሳሾች"],
+      ["ነጻ የተባሉ ተከሳሾች", acquitted, analysisPct(acquitted, resolvedDefendants), "ውጤት ከተመዘገበላቸው ተከሳሾች"]
+    ];
+    closureDecisions.forEach(function (decision) {
+      var count = rows.filter(function (r) { return (r.decisions || []).indexOf(decision.id) >= 0; }).length;
+      outcomeRows.push([decision.name + " (መዝገቦች)", count, analysisPct(count, overallCases), "ከጠቅላላ መዝገቦች"]);
+    });
+    panels.push(analysisPanel("1.10 የነጻ ውሳኔና የመዝገብ ማቋረጫ ምክንያቶች ንጽጽር",
+      "ለነጻ ውሳኔ ፐርሰንቱ ጥፋተኛ/ነጻ ውጤት ከተመዘገበላቸው ተከሳሾች ላይ ነው። የማቋረጫ ምክንያቶች ፐርሰንት ከመዝገቦች ድምር ላይ ነው፤ ምድቦቹ በአንድ መዝገብ ሊደጋገሙ ይችላሉ።",
+      analysisTable(["ውጤት / ምክንያት", "ብዛት", "ፐርሰንት", "የፐርሰንቱ መሠረት"], outcomeRows)));
+    $("analysisContent").innerHTML = panels.join("");
+  }
+
   /* ---------- records list ---------- */
   var pendingDelete = null;
   function renderList() {
@@ -1133,11 +1328,12 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   /* ---------- views ---------- */
   function showView(name) {
     if (name !== "edit" && editingId) resetForm();
-    ["entry", "list", "edit", "final", "tables", "history", "collectors", "export"].forEach(function (v) {
+    ["entry", "list", "edit", "final", "tables", "analysis", "history", "collectors", "export"].forEach(function (v) {
       $("view-" + v).hidden = v !== name; $("tab-" + v).setAttribute("aria-selected", v === name ? "true" : "false");
     });
     if (name !== "edit") $("editMsg").hidden = true;
     if (name === "tables") renderTables();
+    if (name === "analysis") renderAnalysis();
     if (name === "edit") renderPicker();
     if (name === "final") { $("finalMsg").hidden = true; renderFinal(); }
     if (name === "list") $("listMsg").hidden = true;
@@ -1148,6 +1344,7 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   function renderAll() {
     renderList(); renderPicker(); renderFinal(); renderHistory(); renderCollectors();
     if (!$("view-tables").hidden) renderTables();
+    if (!$("view-analysis").hidden) renderAnalysis();
   }
 
   /* ---------- export ---------- */
