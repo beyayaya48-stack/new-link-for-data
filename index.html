@@ -165,6 +165,32 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 .metric { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; }.metric span { display:block; color:var(--muted); font-size:.82rem; }.metric strong { display:block; font-size:1.35rem; margin-top:3px; }
 .analysis-block h2 { margin:0 0 6px; font-size:1.02rem; }
 .analysis-block p { margin:0 0 10px; color:var(--muted); font-size:.86rem; }
+.analysis-narrative { margin:14px 0 20px; padding:18px; background:linear-gradient(135deg,var(--surface),var(--accent-soft)); border-inline-start:5px solid var(--accent); border-radius:8px; }
+.analysis-narrative h2 { margin:0 0 8px; color:var(--accent); font-size:1.08rem; }
+.analysis-narrative p { margin:6px 0; }
+.report-insight { margin:10px 0 14px; padding:10px 13px; border-inline-start:4px solid var(--good); border-radius:5px; background:var(--good-soft); }
+.report-insight strong { display:block; color:var(--good); margin-bottom:3px; }
+.report-insight p { margin:0; color:var(--ink); font-size:.88rem; }
+.chart-figure { margin:12px 0 18px; padding:14px; background:linear-gradient(135deg,var(--surface),var(--accent-soft)); border:1px solid var(--line); border-radius:10px; }
+.chart-figure figcaption { color:var(--ink); font-weight:600; font-size:.88rem; margin-bottom:8px; }
+.chart-grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr); gap:12px; align-items:stretch; }
+.chart-card { min-width:0; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+.chart-card h4 { margin:0 0 6px; font-size:.83rem; color:var(--muted); }
+.chart-scroll { overflow-x:auto; }
+.chart-figure svg { display:block; width:100%; height:auto; }
+@media (max-width:760px) { .chart-grid { grid-template-columns:1fr; } .chart-card:first-child svg { min-width:560px; } }
+.analysis-export { margin:12px 0 16px; }
+.analysis-export-msg { color:var(--muted); font-size:.86rem; }
+.analysis-export-msg.err { color:var(--bad); }
+.analysis-export-msg.ok { color:var(--good); }
+@media print {
+  body { background:#fff!important; color:#111!important; padding:0!important; }
+  .chart-figure, .chart-card, .step { break-inside:avoid; page-break-inside:avoid; box-shadow:none!important; }
+  .chart-figure { background:#fff!important; }
+  .scroll, .chart-scroll { overflow:visible!important; }
+  table { font-size:8pt!important; }
+  th, td { padding:4px 5px!important; }
+}
 
 </style>
 <div class="wrap">
@@ -365,7 +391,13 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
 
   <section class="view" id="view-analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
     <p class="lead">በ2012–2018 ዓ.ም የመጨረሻ ዳታ መዝገቦች ላይ የተመሠረተ ትንተና። ረቂቆችና የ2019 ዓ.ም መዝገቦች አልተካተቱም። ውጤቶቹ ከተሞሉት መረጃዎች ብቻ ይሰላሉ።</p>
+    <div class="bar analysis-export">
+      <button type="button" class="btn" id="analysisWordBtn">Word አውርድ (.doc)</button>
+      <button type="button" class="btn ghost" id="analysisPdfBtn">PDF አውርድ / አትም</button>
+      <span class="analysis-export-msg" id="analysisExportMsg" role="status"></span>
+    </div>
     <div class="metric-grid" id="analysisSummary"></div>
+    <div class="analysis-narrative" id="analysisNarrative"></div>
     <div id="analysisContent"></div>
   </section>
 
@@ -880,6 +912,107 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     var tv = cols.map(sum); m4.push(["ጠቅላላ ድምር"].concat(tv, [tv[2] + tv[3] + tv[4] + tv[5] + tv[6] + tv[7] + tv[8]]));
     return { m1: m1, m2: m2, m4: m4 };
   }
+  var CHART_COLORS = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#059669", "#0891b2", "#ca8a04", "#4f46e5", "#e11d48", "#65a30d", "#9333ea"];
+  function chartNumber(value) {
+    var match = String(value == null ? "" : value).replace(/,/g, "").match(/[-+]?\d+(?:\.\d+)?/);
+    return match ? Number(match[0]) : NaN;
+  }
+  function columnChartSvg(title, points) {
+    var width = 1000, left = 72, right = 970, top = 46, bottom = 315;
+    var values = points.map(function (point) { return point.value; });
+    var rawMin = Math.min(0, Math.min.apply(Math, values)), rawMax = Math.max(0, Math.max.apply(Math, values));
+    var range = rawMax - rawMin || 1, min = rawMin < 0 ? rawMin - range * .08 : 0, max = rawMax + range * .14;
+    var height = 475, plotHeight = bottom - top, plotWidth = right - left, zeroY = bottom - (0 - min) / (max - min) * plotHeight;
+    var slot = plotWidth / points.length, barWidth = Math.min(48, slot * .56), svg = [];
+    svg.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + esc(title + " በቁመት አምድ") + '">');
+    svg.push('<rect width="' + width + '" height="' + height + '" rx="8" fill="#f8fbff"/>');
+    for (var tick = 0; tick <= 4; tick++) {
+      var fraction = tick / 4, y = bottom - fraction * plotHeight, value = min + fraction * (max - min);
+      svg.push('<line x1="' + left + '" y1="' + y + '" x2="' + right + '" y2="' + y + '" stroke="' + (Math.abs(value) < range * .001 ? "#64748b" : "#dbe4f0") + '" stroke-width="' + (Math.abs(value) < range * .001 ? "2" : "1") + '"/>');
+      svg.push('<text x="' + (left - 10) + '" y="' + (y + 4) + '" text-anchor="end" fill="#475569" font-size="12">' + esc(Number(value.toFixed(1)).toLocaleString()) + '</text>');
+    }
+    points.forEach(function (point, index) {
+      var x = left + slot * (index + .5), valueY = bottom - (point.value - min) / (max - min) * plotHeight;
+      var barTop = Math.min(valueY, zeroY), barHeight = Math.max(1, Math.abs(zeroY - valueY));
+      var color = CHART_COLORS[index % CHART_COLORS.length], label = String(point.label);
+      var shortLabel = label.length > 17 ? label.slice(0, 16) + "…" : label;
+      svg.push('<title>' + esc(label + ": " + point.value.toLocaleString()) + '</title>');
+      svg.push('<rect x="' + (x - barWidth / 2) + '" y="' + barTop + '" width="' + barWidth + '" height="' + barHeight + '" rx="5" fill="' + color + '"/>');
+      svg.push('<text x="' + x + '" y="' + (point.value >= 0 ? Math.max(top + 13, barTop - 7) : Math.min(bottom + 16, barTop + barHeight + 15)) + '" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="600">' + esc(point.value.toLocaleString()) + '</text>');
+      svg.push('<text x="' + (x + 2) + '" y="' + (bottom + 20) + '" transform="rotate(48 ' + (x + 2) + ' ' + (bottom + 20) + ')" text-anchor="start" fill="#334155" font-size="12">' + esc(shortLabel) + '</text>');
+    });
+    svg.push('</svg>');
+    return svg.join("");
+  }
+  function circleChartSvg(title, points) {
+    var sorted = points.filter(function (point) { return point.value !== 0; }).map(function (point) {
+      return { label: point.label, value: Math.abs(point.value) };
+    }).sort(function (a, b) { return b.value - a.value; });
+    var total = sum(sorted.map(function (point) { return point.value; }));
+    var shown = sorted.slice(0, 5), remaining = sum(sorted.slice(5).map(function (point) { return point.value; }));
+    if (remaining) shown.push({ label: "ሌሎች ምድቦች", value: remaining });
+    var height = Math.max(215, 68 + shown.length * 27), centerX = 128, centerY = height / 2, radius = 72, circumference = 2 * Math.PI * radius;
+    var svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 ' + height + '" role="img" aria-label="' + esc(title + " በክብ ግራፍ") + '">'];
+    svg.push('<rect width="540" height="' + height + '" rx="8" fill="#f8fbff"/>');
+    svg.push('<circle cx="' + centerX + '" cy="' + centerY + '" r="' + radius + '" fill="none" stroke="#e2e8f0" stroke-width="28"/>');
+    if (total) {
+      var offset = 0;
+      shown.forEach(function (point, index) {
+        var length = circumference * point.value / total;
+        svg.push('<circle cx="' + centerX + '" cy="' + centerY + '" r="' + radius + '" fill="none" stroke="' + CHART_COLORS[index % CHART_COLORS.length] + '" stroke-width="28" stroke-dasharray="' + length + " " + (circumference - length) + '" stroke-dashoffset="' + (-offset) + '" transform="rotate(-90 ' + centerX + " " + centerY + ')"/>');
+        offset += length;
+      });
+      svg.push('<text x="' + centerX + '" y="' + (centerY - 3) + '" text-anchor="middle" fill="#64748b" font-size="12">ጠቅላላ</text>');
+      svg.push('<text x="' + centerX + '" y="' + (centerY + 20) + '" text-anchor="middle" fill="#17212b" font-size="18" font-weight="700">' + esc(total.toLocaleString()) + '</text>');
+    } else {
+      svg.push('<text x="' + centerX + '" y="' + centerY + '" text-anchor="middle" fill="#64748b" font-size="12">ድምር የለም</text>');
+    }
+    shown.forEach(function (point, index) {
+      var y = 45 + index * 27, color = CHART_COLORS[index % CHART_COLORS.length];
+      var label = String(point.label), shortLabel = label.length > 25 ? label.slice(0, 24) + "…" : label;
+      svg.push('<rect x="245" y="' + (y - 11) + '" width="12" height="12" rx="3" fill="' + color + '"/>');
+      svg.push('<text x="265" y="' + y + '" fill="#334155" font-size="12">' + esc(shortLabel) + '</text>');
+      svg.push('<text x="525" y="' + y + '" text-anchor="end" fill="#17212b" font-size="12" font-weight="600">' + esc(point.value.toLocaleString() + " · " + (point.value * 100 / total).toFixed(1) + "%") + '</text>');
+    });
+    svg.push('</svg>');
+    return svg.join("");
+  }
+  function tablePoints(headers, rows, metricIndex) {
+    var candidates = metricIndex == null ? headers.map(function (_, index) { return index; }).slice(1).reverse() : [metricIndex];
+    for (var c = 0; c < candidates.length; c++) {
+      var index = candidates[c];
+      var points = rows.map(function (row) { return { label: row[0], value: chartNumber(row[index]) }; }).filter(function (point) { return isFinite(point.value); });
+      if (points.length) return { title: headers[index] || "የመዝገብ ብዛት", points: points };
+    }
+    return null;
+  }
+  function tableInsight(title, points) {
+    if (!points.length) return "";
+    var increases = points.filter(function (point) { return point.value > 0; }).sort(function (a, b) { return b.value - a.value; });
+    var decreases = points.filter(function (point) { return point.value < 0; }).sort(function (a, b) { return a.value - b.value; });
+    var text, isPercent = /%|ፐርሰንት/.test(title);
+    if (decreases.length) {
+      text = increases.length
+        ? "በ" + title + " ከፍተኛው ጭማሪ በ«" + increases[0].label + "» (" + increases[0].value.toLocaleString() + ") ሲሆን፣ ከፍተኛው ቅናሽ በ«" + decreases[0].label + "» (" + decreases[0].value.toLocaleString() + ") ታይቷል።"
+        : "በ" + title + " የታዩት ለውጦች በሙሉ ቅናሽ ናቸው፤ ከፍተኛው ቅናሽ በ«" + decreases[0].label + "» (" + decreases[0].value.toLocaleString() + ") ነው።";
+    } else {
+      var ordered = points.slice().sort(function (a, b) { return b.value - a.value; });
+      var total = sum(points.map(function (point) { return point.value; }));
+      text = "በ" + title + " ከፍተኛ ውጤት የታየው በ«" + ordered[0].label + "» (" + ordered[0].value.toLocaleString() + ") ነው።";
+      if (!isPercent) text += " ከሠንጠረዡ የተመረጡ ምድቦች ድምር " + total.toLocaleString() + " ነው።";
+      if (ordered.length > 1) text += " ዝቅተኛው ውጤት በ«" + ordered[ordered.length - 1].label + "» (" + ordered[ordered.length - 1].value.toLocaleString() + ") ተመዝግቧል።";
+    }
+    return '<div class="report-insight"><strong>የሠንጠረዡ ትንተና</strong><p>' + esc(text) + '</p></div>';
+  }
+  function tableChart(headers, rows, metricIndex) {
+    var data = tablePoints(headers, rows, metricIndex);
+    if (!data) return "";
+    var points = data.points;
+    return '<figure class="chart-figure"><figcaption>' + esc(data.title) + '</figcaption><div class="chart-grid">' +
+      '<div class="chart-card"><h4>በቁመት አምድ ግራፍ</h4><div class="chart-scroll">' + columnChartSvg(data.title, points) + '</div></div>' +
+      '<div class="chart-card"><h4>' + (points.some(function (point) { return point.value < 0; }) ? "በክብ ግራፍ · የለውጥ መጠን" : "በክብ ግራፍ · የምድቦች ድርሻ") + '</h4><div class="chart-scroll">' + circleChartSvg(data.title, points) + '</div></div>' +
+      '</div></figure>' + tableInsight(data.title, points);
+  }
   function matrixHtml(m, opts) {
     opts = opts || {};
     var head = "<thead><tr>" + m[0].map(function (h, i) { return "<th class=\"" + (i ? "n" : "") + (i === m[0].length - 1 || (opts.pctLast && i === m[0].length - 2) ? " tot" : "") + "\">" + esc(h) + "</th>"; }).join("") + "</tr></thead>";
@@ -892,16 +1025,16 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   }
   function renderTables() {
     var M = matrices(computeTables());
-    $("t1").innerHTML = matrixHtml(M.m1, { pctLast: true });
-    $("t2").innerHTML = matrixHtml(M.m2);
-    $("t4").innerHTML = matrixHtml(M.m4);
+    $("t1").innerHTML = tableChart(M.m1[0], M.m1.slice(1, -1), M.m1[0].length - 2) + matrixHtml(M.m1, { pctLast: true });
+    $("t2").innerHTML = tableChart(M.m2[0], M.m2.slice(1, -1), M.m2[0].length - 1) + matrixHtml(M.m2);
+    $("t4").innerHTML = tableChart(M.m4[0], M.m4.slice(1, -1), M.m4[0].length - 1) + matrixHtml(M.m4);
     return M;
   }
 
   /* ---------- 2012-2018 analysis ---------- */
   var ANALYSIS_YEARS = YEARS.slice(0, 7);
   function analysisTable(headers, rows) {
-    return '<div class="scroll"><table><thead><tr>' +
+    return tableChart(headers, rows) + '<div class="scroll"><table><thead><tr>' +
       headers.map(function (h, i) { return '<th' + (i ? ' class="n"' : '') + '>' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' + rows.map(function (row) {
         return '<tr>' + row.map(function (cell, i) { return '<td' + (i ? ' class="n"' : '') + '>' + esc(cell) + '</td>'; }).join("") + '</tr>';
@@ -1081,6 +1214,29 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     panels.push(analysisPanel("1.10 የነጻ ውሳኔና የመዝገብ ማቋረጫ ምክንያቶች ንጽጽር",
       "ለነጻ ውሳኔ ፐርሰንቱ ጥፋተኛ/ነጻ ውጤት ከተመዘገበላቸው ተከሳሾች ላይ ነው። የማቋረጫ ምክንያቶች ፐርሰንት ከመዝገቦች ድምር ላይ ነው፤ ምድቦቹ በአንድ መዝገብ ሊደጋገሙ ይችላሉ።",
       analysisTable(["ውጤት / ምክንያት", "ብዛት", "ፐርሰንት", "የፐርሰንቱ መሠረት"], outcomeRows)));
+    var rankedOffenses = OFFENSES.map(function (offense) {
+      return { name: offenseName(offense.id), count: offenseTotals[offense.id] };
+    }).sort(function (a, b) { return b.count - a.count; });
+    var rankedPlatforms = sortedPlatforms.filter(function (platform) { return platformTotals[platform.id] > 0; });
+    var rankedVictims = sortedVictims.filter(function (victim) { return victimTotals[victim.k] > 0; });
+    var firstYear = ANALYSIS_YEARS[0], lastYear = ANALYSIS_YEARS[ANALYSIS_YEARS.length - 1];
+    var yearChange = byYear[lastYear] - byYear[firstYear];
+    var trendSummary = yearChange > 0
+      ? firstYear + " ዓ.ም ከነበረው " + byYear[firstYear] + " መዝገብ " + lastYear + " ዓ.ም " + byYear[lastYear] + " ደርሷል፤ የ" + yearChange + " መዝገቦች ጭማሪ ነው።"
+      : yearChange < 0
+        ? firstYear + " ዓ.ም ከነበረው " + byYear[firstYear] + " መዝገብ " + lastYear + " ዓ.ም " + byYear[lastYear] + " ደርሷል፤ የ" + Math.abs(yearChange) + " መዝገቦች ቅናሽ ነው።"
+        : firstYear + " እና " + lastYear + " ዓ.ም የመዝገብ ብዛት እኩል ነው (" + byYear[firstYear] + ")።";
+    var leadingOffense = rankedOffenses.length ? rankedOffenses[0] : { name: "መረጃ የለም", count: 0 };
+    var leadingPlatform = rankedPlatforms.length ? PLATFORMS.filter(function (p) { return p.id === rankedPlatforms[0].id; })[0].t : "መረጃ የለም";
+    var leadingVictim = rankedVictims.length ? rankedVictims[0].t : "መረጃ የለም";
+    var closureTotal = closureRows.reduce(function (total, row) { return total + row[1]; }, 0);
+    $("analysisNarrative").innerHTML =
+      '<h2>ዋና ግኝቶችና የባለሙያ ትንተና</h2>' +
+      '<p>ይህ ሪፖርት ከ2012 እስከ 2018 ዓ.ም በስርዓቱ የመጨረሻ ዳታ ተብለው የተመዘገቡ ' + overallCases + ' መዝገቦችን ይተነትናል። ረቂቅና የ2019 ዓ.ም መዝገቦች ከትንተናው ውጭ ናቸው።</p>' +
+      '<p><strong>የወንጀል ዓይነትና አዝማሚያ:</strong> በመዝገቦቹ ውስጥ በብዛት የታየው «' + esc(leadingOffense.name) + '» ሲሆን ' + leadingOffense.count + ' መዝገቦች ተመዝግበዋል (' + analysisPct(leadingOffense.count, overallCases) + ')። ' + esc(trendSummary) + '</p>' +
+      '<p><strong>የመድረክና የተጎጂ መገለጫ:</strong> በመዝገቦች ውስጥ በብዛት የተጠቀሰው መድረክ «' + esc(leadingPlatform) + '» ሲሆን፣ በተመዘገበው የተጎጂ ቁጥር ውስጥ ከፍተኛው ምድብ «' + esc(leadingVictim) + '» ነው። በአንድ መዝገብ ብዙ መድረኮች ሊመረጡ ስለሚችሉ የመድረክ ቁጥሮች ሊደጋገሙ ይችላሉ።</p>' +
+      '<p><strong>የህግ ሂደትና የውሳኔ ውጤት:</strong> ' + charged.length + ' መዝገቦች የክስ ምልክት አላቸው፤ ' + convicted + ' ተከሳሾች ጥፋተኛ እና ' + acquitted + ' ነጻ መባላቸው ተመዝግቧል። በ38(ሐ) የተመዘገቡት ' + terminated38.length + ' ሲሆኑ፣ የተዘረዘሩት የማቋረጫ ምክንያቶች ድምር ' + closureTotal + ' ነው። አንድ መዝገብ ከአንድ በላይ ውሳኔ ሊኖረው ስለሚችል ይህ ድምር ልዩ መዝገቦችን ሳይሆን የውሳኔ ምርጫዎችን ይቆጥራል።</p>' +
+      '<p><strong>የውሂብ ገደብ:</strong> ውጤቶቹ በተሞሉና በመጨረሻ ዳታ ላይ ብቻ የተመሠረቱ ናቸው፤ ስለዚህ ያልተመዘገበ ክስተት እንዳልተፈጸመ አያረጋግጡም። በተለይ የዓ/ሕግ መመሪያ መሟላቱ ወይም ተገቢ ውሳኔ መሰጠቱን የሚያረጋግጥ የተለየ መስክ በዳታው ውስጥ የለም።</p>';
     $("analysisContent").innerHTML = panels.join("");
   }
 
@@ -1408,6 +1564,96 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
     }
   }
 
+  function buildReportHtml() {
+    renderTables();
+    renderAnalysis();
+    var tables = ["t1", "t2", "t4"].map(function (id) {
+      var block = $(id).closest(".tbl-block");
+      return block ? block.outerHTML : "";
+    }).join("");
+    var reportContent =
+      '<h1>የወንጀል መዝገብ ትንተና</h1>' +
+      '<p class="report-subtitle">የመጨረሻ ዳታ · 2012–2018 ዓ.ም · የተዘጋጀበት ቀን፡ ' + esc(new Date().toLocaleDateString()) + '</p>' +
+      '<h2>ዓመታዊ ሠንጠረዦች</h2>' + tables +
+      '<h2>ትንተና</h2>' +
+      '<p>ትንተናው የመጨረሻ ዳታ መዝገቦችን ብቻ ይጠቀማል፤ ረቂቆችና የ2019 ዓ.ም መዝገቦች አልተካተቱም።</p>' +
+      $("analysisSummary").outerHTML + $("analysisNarrative").outerHTML + $("analysisContent").innerHTML;
+    return '<!doctype html><html><head><meta charset="utf-8"><title>የወንጀል መዝገብ ትንተና</title>' +
+      '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">' +
+      '<style>' +
+      '@page{size:A4 landscape;margin:14mm}body{font:10pt "Noto Sans Ethiopic","Noto Sans",sans-serif;color:#17212b;line-height:1.5}h1{color:#164e8b;font-size:22pt;border-bottom:3px solid #0ea5a4;padding-bottom:8px}h2{color:#164e8b;margin-top:20px}.report-subtitle{color:#5b6875}.tbl-block,.analysis-block{margin:0 0 20px;padding:12px;border:1px solid #d9dee3;border-radius:8px;break-inside:avoid;page-break-inside:avoid}.tbl-block h3{color:#164e8b;margin:0 0 4px}.tbl-block p,.analysis-block p{color:#5b6875}.analysis-narrative{margin:14px 0 20px;padding:16px;background:#eff6ff;border-left:5px solid #2563eb;border-radius:8px}.analysis-narrative h2{margin:0 0 8px}.analysis-narrative p{margin:6px 0}.report-insight{margin:8px 0 12px;padding:9px 12px;border-left:4px solid #059669;background:#ecfdf5}.report-insight strong{display:block;color:#047857}.report-insight p{margin:0;color:#17212b}.chart-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;align-items:stretch}.chart-card{padding:8px;border:1px solid #d9dee3;border-radius:8px;background:#fff;break-inside:avoid;page-break-inside:avoid}.chart-card h4{margin:0 0 6px;color:#475569}.chart-figure{margin:10px 0 16px;padding:8px;border:1px solid #d9dee3;border-radius:8px;background:linear-gradient(135deg,#fff,#eff6ff);break-inside:avoid;page-break-inside:avoid}.chart-figure figcaption{font-weight:600;color:#164e8b;margin-bottom:6px}.chart-figure svg,.chart-figure img{display:block;width:100%;height:auto;min-width:0}table{border-collapse:collapse;width:100%;font-size:8pt;margin:8px 0 14px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:start;vertical-align:top}th{background:#dbeafe;color:#17212b}.scroll,.chart-scroll{overflow:visible}.metric-grid{display:flex;gap:10px;margin:12px 0}.metric{border:1px solid #bfdbfe;background:#eff6ff;border-radius:8px;padding:10px;flex:1}.metric span{display:block;color:#475569}.metric strong{font-size:16pt;color:#164e8b}' +
+      '</style></head><body>' + reportContent + '</body></html>';
+  }
+  function rasterizeReportCharts(container) {
+    var charts = Array.prototype.slice.call(container.querySelectorAll(".chart-figure svg"));
+    return Promise.all(charts.map(function (svg) {
+      return new Promise(function (resolve, reject) {
+        var viewBox = svg.viewBox.baseVal, width = Math.max(1, Math.round(viewBox.width)), height = Math.max(1, Math.round(viewBox.height));
+        var svgBlob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
+        var url = URL.createObjectURL(svgBlob), image = new Image();
+        image.onload = function () {
+          var canvas = document.createElement("canvas");
+          canvas.width = width * 2; canvas.height = height * 2;
+          var context = canvas.getContext("2d");
+          if (!context) { URL.revokeObjectURL(url); reject(new Error("Could not create chart image")); return; }
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          try {
+            var png = canvas.toDataURL("image/png"), replacement = document.createElement("img");
+            replacement.src = png; replacement.alt = svg.getAttribute("aria-label") || "Analysis chart";
+            svg.parentNode.replaceChild(replacement, svg);
+            URL.revokeObjectURL(url); resolve();
+          } catch (error) { URL.revokeObjectURL(url); reject(error); }
+        };
+        image.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Could not render chart image")); };
+        image.src = url;
+      });
+    }));
+  }
+  function setAnalysisExportMessage(kind, text) {
+    var message = $("analysisExportMsg");
+    message.className = "analysis-export-msg" + (kind ? " " + kind : "");
+    message.textContent = text;
+  }
+  function exportAnalysisWord() {
+    setAnalysisExportMessage("", "Word ፋይሉ እየተዘጋጀ ነው…");
+    var report = new DOMParser().parseFromString(buildReportHtml(), "text/html");
+    rasterizeReportCharts(report.body).then(function () {
+      var blob = new Blob(["<!doctype html>" + report.documentElement.outerHTML], { type: "application/msword;charset=utf-8" });
+      var url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = "crime-analysis-report.doc";
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      setAnalysisExportMessage("ok", "የWord ሪፖርቱ ወርዷል።");
+    }).catch(function (error) {
+      console.error("Could not export the Word report:", error);
+      setAnalysisExportMessage("err", "የWord ሪፖርቱን ማዘጋጀት አልተቻለም። እንደገና ይሞክሩ።");
+    });
+  }
+  function exportAnalysisPdf() {
+    var printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setAnalysisExportMessage("err", "የPDF መስኮቱ ታግዷል። ለዚህ ገጽ pop-up ፍቃድ ይስጡና እንደገና ይሞክሩ።");
+      return;
+    }
+    try {
+      var printStarted = false;
+      function startPrint() {
+        if (printStarted || printWindow.closed) return;
+        printStarted = true;
+        printWindow.focus(); printWindow.print();
+      }
+      printWindow.onload = function () { setTimeout(startPrint, 700); };
+      printWindow.document.open();
+      printWindow.document.write(buildReportHtml());
+      printWindow.document.close();
+      setAnalysisExportMessage("ok", "በሚከፈተው የህትመት መስኮት “Save as PDF” ይምረጡ።");
+      setTimeout(startPrint, 2500);
+    } catch (error) {
+      printWindow.close();
+      setAnalysisExportMessage("err", "የPDF ሪፖርቱን ማዘጋጀት አልተቻለም።");
+    }
+  }
+
   /* ---------- init ---------- */
   function onData(list, fromCache) {
     records = list; renderAll();
@@ -1438,6 +1684,8 @@ textarea { font: inherit; font-family: var(--font-body); color: var(--ink); back
   $("accountSelect").addEventListener("change", function () { $("accountError").hidden = true; });
   $("exportBtn").addEventListener("click", exportXlsx);
   $("exportMainBtn").addEventListener("click", onExportMainClick);
+  $("analysisWordBtn").addEventListener("click", exportAnalysisWord);
+  $("analysisPdfBtn").addEventListener("click", exportAnalysisPdf);
   document.querySelector("nav.tabs").addEventListener("click", function (e) { var b = e.target.closest("button[data-view]"); if (b) showView(b.dataset.view); });
 
   setSync(true, "በመጫን ላይ…");
